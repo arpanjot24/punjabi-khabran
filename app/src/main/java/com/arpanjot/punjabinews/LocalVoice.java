@@ -30,7 +30,7 @@ final class LocalVoice {
 
     static final String MODEL_URL =
             "https://github.com/arpanjot24/punjabi-khabran/releases/download/voice-v1/mms_pan.onnx";
-    static final long MODEL_BYTES = 114_259_014L;
+    static final long MODEL_BYTES = 114_210_712L;
     static final int SAMPLE_RATE = 16000;
 
     /** The model's letters, in the order of their numbers (from the model's own vocabulary). */
