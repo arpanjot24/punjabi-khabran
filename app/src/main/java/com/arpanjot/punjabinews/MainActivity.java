@@ -180,6 +180,11 @@ public class MainActivity extends Activity {
         buildTabs();
         pull.setListener(this::refresh);
         findViewById(R.id.settings).setOnClickListener(v -> SettingsDialog.show(this));
+        findViewById(R.id.slowerAll).setOnClickListener(v -> changeSpeed(-1));
+        findViewById(R.id.fasterAll).setOnClickListener(v -> changeSpeed(1));
+        showSpeed();
+        // the app's own voice was improved: offer the new file to those who chose it
+        if (Tts.useLocal(this) && LocalVoice.outdated(this)) SettingsDialog.offerNewVoice(this);
         findViewById(R.id.smaller).setOnClickListener(v -> changeSize(-1));
         findViewById(R.id.bigger).setOnClickListener(v -> changeSize(1));
         findViewById(R.id.title).setOnClickListener(v -> list.setSelection(0));
@@ -201,6 +206,7 @@ public class MainActivity extends Activity {
         scale = Ui.scale(this);
         adapter.notifyDataSetChanged(); // font size or read marks may have changed
         updateMini();
+        showSpeed(); // (may have been changed on the story screen)
         if (!pull.isRefreshing() && repo.lastFetch() > 0 && System.currentTimeMillis() - repo.lastFetch() > STALE_MS) refresh();
     }
 
@@ -742,6 +748,19 @@ public class MainActivity extends Activity {
             if (!playback.active()) speaker.stop();
         }
         super.onDestroy();
+    }
+
+    /** Reading speed − / + : one step slower or faster for everything read aloud. */
+    private void changeSpeed(int delta) {
+        if (!speaker.stepRate(delta))
+            Toast.makeText(this, delta < 0 ? "ਆਵਾਜ਼ ਇਸ ਤੋਂ ਹੌਲੀ ਨਹੀਂ ਹੋ ਸਕਦੀ" : "ਆਵਾਜ਼ ਇਸ ਤੋਂ ਤੇਜ਼ ਨਹੀਂ ਹੋ ਸਕਦੀ", Toast.LENGTH_SHORT).show();
+        showSpeed();
+    }
+
+    /** "ਰਫ਼ਤਾਰ" over the speed now ("0.9x"). */
+    private void showSpeed() {
+        String r = String.format(java.util.Locale.ROOT, "%.2f", speaker.rate()).replaceAll("0+$", "").replaceAll("\\.$", "");
+        ((TextView) findViewById(R.id.speedLabel)).setText("ਰਫ਼ਤਾਰ\n" + r + "x");
     }
 
     private void changeSize(int delta) {

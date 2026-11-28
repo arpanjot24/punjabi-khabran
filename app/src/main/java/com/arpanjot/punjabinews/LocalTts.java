@@ -4,7 +4,6 @@ import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
-import android.media.PlaybackParams;
 import android.speech.tts.UtteranceProgressListener;
 
 import java.util.ArrayList;
@@ -14,7 +13,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 /**
  * Plays the app's own voice (LocalVoice) the way the phone's speech engine would: a queue of lines and pauses,
  * each with an id, and start/done reports as each one is heard. The next line is made while the current one
- * plays, so there are no gaps; the chosen speed is applied when playing (the voice keeps its pitch).
+ * plays, so there are no gaps. Speed is set in the voice itself, so the words stay crisp at any speed.
  */
 final class LocalTts extends Tts {
     /** One line or pause, as queued. */
@@ -98,7 +97,7 @@ final class LocalTts extends Tts {
                 if (u.text == null) sound.add(new short[(int) (u.silenceMs * LocalVoice.SAMPLE_RATE / 1000)]);
                 else for (LocalVoice.Piece p : LocalVoice.pieces(u.text)) {
                     if (u.gen != gen) break;
-                    sound.add(LocalVoice.synth(p.text));
+                    sound.add(LocalVoice.synth(p.text, u.rate)); // the voice itself speaks at the chosen speed
                     sound.add(new short[p.pauseMs * LocalVoice.SAMPLE_RATE / 1000]);
                 }
                 if (u.gen != gen) continue;
@@ -146,7 +145,6 @@ final class LocalTts extends Tts {
                     if (m.gen != gen) { marks.remove(i--); continue; }
                     if (!m.started && head >= m.start) {
                         m.started = true;
-                        setSpeed(m.rate);
                         calls.add(() -> { UtteranceProgressListener l = listener; if (l != null) l.onStart(m.id); });
                     }
                     if (m.started && head >= m.end) {
@@ -156,19 +154,6 @@ final class LocalTts extends Tts {
                 }
             }
             for (Runnable r : calls) r.run();
-        }
-    }
-
-    private float speedNow = 1f;
-
-    private void setSpeed(float r) {
-        if (Math.abs(r - speedNow) < 0.01f) return;
-        synchronized (trackLock) {
-            try {
-                PlaybackParams p = new PlaybackParams().setSpeed(r).setPitch(1f);
-                track.setPlaybackParams(p);
-                speedNow = r;
-            } catch (Exception e) { Ui.log("PNLocal", "speed: " + e); }
         }
     }
 
@@ -190,7 +175,6 @@ final class LocalTts extends Tts {
                 try { track.pause(); track.flush(); track.release(); } catch (Exception ignored) { }
                 track = null;
             }
-            speedNow = 1f;
             newTrack();
         }
     }

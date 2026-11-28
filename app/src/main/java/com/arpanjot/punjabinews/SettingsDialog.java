@@ -92,8 +92,19 @@ final class SettingsDialog {
         Toast.makeText(a, "local".equals(engine) ? "ਹੁਣ ਐਪ ਦੀ ਆਪਣੀ ਆਵਾਜ਼ ਪੜ੍ਹੇਗੀ।" : "ਹੁਣ Google ਦੀ ਆਵਾਜ਼ ਪੜ੍ਹੇਗੀ।", Toast.LENGTH_LONG).show();
     }
 
+    /** The app's own voice has a newer, clearer version: ask once to download it (the old file is replaced). */
+    static void offerNewVoice(Activity a) {
+        new AlertDialog.Builder(a)
+                .setTitle("ਆਵਾਜ਼ ਦਾ ਨਵਾਂ ਰੂਪ")
+                .setMessage("ਐਪ ਦੀ ਆਪਣੀ ਆਵਾਜ਼ ਹੁਣ ਸ਼ਬਦ ਹੋਰ ਸਾਫ਼ ਬੋਲਦੀ ਹੈ ਅਤੇ ਰਫ਼ਤਾਰ ਬਦਲਣ ਤੇ ਵੀ ਸਾਫ਼ ਰਹਿੰਦੀ ਹੈ।\n\n"
+                        + (LocalVoice.MODEL_BYTES / 1_000_000) + " MB ਡਾਊਨਲੋਡ ਹੋਵੇਗਾ (Wi-Fi ਤੇ ਕਰੋ)। ਉਦੋਂ ਤੱਕ Google ਦੀ ਆਵਾਜ਼ ਪੜ੍ਹੇਗੀ।")
+                .setPositiveButton("ਹੁਣੇ ਡਾਊਨਲੋਡ ਕਰੋ", (d, w) -> downloadVoice(a))
+                .setNegativeButton("ਬਾਅਦ ਵਿੱਚ", null)
+                .show();
+    }
+
     /** Downloads the app's own voice once, showing how far it has got; switches to it when done. */
-    private static void downloadVoice(Activity a) {
+    static void downloadVoice(Activity a) {
         TextView msg = new TextView(a);
         int p = (int) (24 * a.getResources().getDisplayMetrics().density);
         msg.setPadding(p, p, p, p);

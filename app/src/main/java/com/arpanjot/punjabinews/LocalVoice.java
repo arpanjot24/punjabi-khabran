@@ -28,9 +28,12 @@ import ai.onnxruntime.OrtSession;
 final class LocalVoice {
     private LocalVoice() {}
 
+    // voice-v2: the model sets its own pace (speed is an input), so short sounds like ਪ stay crisp at any speed
     static final String MODEL_URL =
-            "https://github.com/arpanjot24/punjabi-khabran/releases/download/voice-v1/mms_pan.onnx";
-    static final long MODEL_BYTES = 114_210_712L;
+            "https://github.com/arpanjot24/punjabi-khabran/releases/download/voice-v2/mms_pan_v2.onnx";
+    static final long MODEL_BYTES = 114_210_674L;
+    /** How much the voice varies: a little less than the model's default, for steadier, clearer words. */
+    static final float NOISE = 0.6f, NOISE_W = 0.7f;
     static final int SAMPLE_RATE = 16000;
 
     /** The model's letters, in the order of their numbers (from the model's own vocabulary). */
@@ -43,9 +46,20 @@ final class LocalVoice {
     private static OrtEnvironment env;
     private static OrtSession session;
 
-    static File file(Context c) { return new File(new File(c.getFilesDir(), "models"), "mms_pan.onnx"); }
+    static File file(Context c) { return new File(new File(c.getFilesDir(), "models"), "mms_pan_v2.onnx"); }
 
     static boolean installed(Context c) { File f = file(c); return f.exists() && f.length() == MODEL_BYTES; }
+
+    /** An earlier voice file was downloaded but this version needs the new one. */
+    static boolean outdated(Context c) {
+        return !installed(c) && new File(new File(c.getFilesDir(), "models"), "mms_pan.onnx").exists();
+    }
+
+    /** Removes the earlier voice file once the new one is in place. */
+    static void removeOld(Context c) {
+        //noinspection ResultOfMethodCallIgnored
+        new File(new File(c.getFilesDir(), "models"), "mms_pan.onnx").delete();
+    }
 
     interface Progress { void at(int percent); }
 
@@ -91,6 +105,7 @@ final class LocalVoice {
         }
         //noinspection ResultOfMethodCallIgnored
         tmp.renameTo(f);
+        removeOld(c);
     }
 
     /** Loads the model (once; takes a few seconds). */
@@ -102,8 +117,8 @@ final class LocalVoice {
         session = env.createSession(file(c).getPath(), o);
     }
 
-    /** Speech for one short piece of text (16 kHz, 16-bit). Empty if there is nothing it can say. */
-    static synchronized short[] synth(String text) throws Exception {
+    /** Speech for one short piece of text (16 kHz, 16-bit) at the given speed (1 = normal). Empty if nothing to say. */
+    static synchronized short[] synth(String text, float speed) throws Exception {
         List<Long> ids = new ArrayList<>();
         ids.add(0L); // the model expects a "blank" between letters
         for (char ch : text.toCharArray()) {
@@ -116,8 +131,21 @@ final class LocalVoice {
         if (ids.size() < 3) return new short[0];
         long[] arr = new long[ids.size()];
         for (int i = 0; i < arr.length; i++) arr[i] = ids.get(i);
+        Map<String, OnnxTensor> inputs = new HashMap<>();
         try (OnnxTensor in = OnnxTensor.createTensor(env, LongBuffer.wrap(arr), new long[]{1, arr.length});
-             OrtSession.Result r = session.run(Collections.singletonMap("input_ids", in))) {
+             OnnxTensor sp = OnnxTensor.createTensor(env, new float[]{Math.max(0.5f, Math.min(2f, speed))});
+             OnnxTensor nz = OnnxTensor.createTensor(env, new float[]{NOISE});
+             OnnxTensor nw = OnnxTensor.createTensor(env, new float[]{NOISE_W})) {
+            inputs.put("input_ids", in);
+            inputs.put("speed", sp);
+            inputs.put("noise", nz);
+            inputs.put("noise_w", nw);
+            return run(inputs);
+        }
+    }
+
+    private static short[] run(Map<String, OnnxTensor> inputs) throws Exception {
+        try (OrtSession.Result r = session.run(inputs)) {
             float[] w = ((float[][]) r.get(0).getValue())[0];
             float peak = 1e-6f;
             for (float v : w) peak = Math.max(peak, Math.abs(v));
@@ -168,8 +196,16 @@ final class LocalVoice {
         out.add(new Piece(s, pause));
     }
 
-    private static final String[] LATIN = {"ਏ", "ਬੀ", "ਸੀ", "ਡੀ", "ਈ", "ਐੱਫ", "ਜੀ", "ਐੱਚ", "ਆਈ", "ਜੇ", "ਕੇ", "ਐੱਲ", "ਐੱਮ",
-            "ਐੱਨ", "ਓ", "ਪੀ", "ਕਿਊ", "ਆਰ", "ਐੱਸ", "ਟੀ", "ਯੂ", "ਵੀ", "ਡਬਲਯੂ", "ਐਕਸ", "ਵਾਈ", "ਜ਼ੈੱਡ"};
+    /**
+     * A number joined to its ending: "10ਵੀਂ" → ਦਸ + ਵੀਂ; "1ਲਾ", "2ਜਾ", "3ਜੀ", "4ਥਾ" → ਪਹਿ + ਲਾ, ਦੂ + ਜਾ, ਤੀ + ਜੀ, ਚੌ + ਥਾ.
+     */
+    private static String ordinal(String words, char next) {
+        if (words.equals("ਇੱਕ") && next == 'ਲ') return "ਪਹਿ";
+        if (words.equals("ਦੋ") && next == 'ਜ') return "ਦੂ";
+        if (words.equals("ਤਿੰਨ") && next == 'ਜ') return "ਤੀ";
+        if (words.equals("ਚਾਰ") && next == 'ਥ') return "ਚੌ";
+        return words;
+    }
 
     /** Numbers in words, English abbreviations spelled out, other English left out, dotted letters split. */
     static String gurmukhi(String text) {
@@ -178,9 +214,20 @@ final class LocalVoice {
         StringBuilder d = new StringBuilder();
         for (char ch : t.toCharArray()) d.append(ch >= '੦' && ch <= '੯' ? (char) ('0' + (ch - '੦')) : ch);
         t = d.toString();
-        // numbers: "15,000" → 15000; "2.5" → "ਦੋ ਦਸ਼ਮਲਵ ਪੰਜ"
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d[\\d,]*(?:\\.\\d+)?").matcher(t);
+        // times: "6:20" → "ਛੇ ਵੱਜ ਕੇ ਵੀਹ ਮਿੰਟ"
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b(\\d{1,2}):(\\d{2})\\b").matcher(t);
         StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            int hh = Integer.parseInt(m.group(1)), mm = Integer.parseInt(m.group(2));
+            String said = hh <= 24 && mm < 60 ? Numbers.words(hh) + " ਵੱਜ ਕੇ" + (mm > 0 ? " " + Numbers.words(mm) + " ਮਿੰਟ" : "")
+                    : Numbers.words(hh) + " " + Numbers.words(mm);
+            m.appendReplacement(sb, " " + said + " ");
+        }
+        m.appendTail(sb);
+        t = sb.toString();
+        // numbers: "15,000" → 15000; "2.5" → "ਦੋ ਦਸ਼ਮਲਵ ਪੰਜ"; "10ਵੀਂ" → "ਦਸਵੀਂ" (an ending stays joined to the number)
+        m = java.util.regex.Pattern.compile("\\d[\\d,]*(?:\\.\\d+)?").matcher(t);
+        sb = new StringBuffer();
         while (m.find()) {
             String num = m.group().replace(",", "");
             String words;
@@ -189,23 +236,16 @@ final class LocalVoice {
                 words = dot < 0 ? Numbers.words(Long.parseLong(num))
                         : Numbers.words(Long.parseLong(num.substring(0, dot))) + " ਦਸ਼ਮਲਵ " + Numbers.digits(num.substring(dot + 1));
             } catch (Exception e) { words = Numbers.digits(num); }
-            m.appendReplacement(sb, " " + words + " ");
+            boolean joined = m.end() < t.length() && Character.UnicodeBlock.of(t.charAt(m.end())) == Character.UnicodeBlock.GURMUKHI;
+            String ending = joined ? ordinal(words, t.charAt(m.end())) : words;
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(" " + ending + (joined ? "" : " ")));
         }
         m.appendTail(sb);
         t = sb.toString();
-        // English: short capitals are abbreviations (spelled); other English words are left out
+        // English: known news words and names from a list, short capitals spelled, the rest sounded out
         m = java.util.regex.Pattern.compile("[A-Za-z]+").matcher(t);
         sb = new StringBuffer();
-        while (m.find()) {
-            String w = m.group();
-            String rep = "";
-            if (w.length() <= 5 && w.equals(w.toUpperCase())) {
-                StringBuilder sp = new StringBuilder();
-                for (char ch : w.toCharArray()) sp.append(LATIN[Character.toUpperCase(ch) - 'A']).append(' ');
-                rep = sp.toString();
-            }
-            m.appendReplacement(sb, " " + rep + " ");
-        }
+        while (m.find()) m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(" " + Roman.word(m.group()) + " "));
         m.appendTail(sb);
         // letters with a dot (ਖ਼ ਸ਼ …) as letter + dot, as the model learned them; rare letters to near ones
         return Importance.fold(sb.toString()).replace('ਙ', 'ਨ').replace('ਞ', 'ਨ').replace("ੴ", "ਇੱਕ ਓਅੰਕਾਰ");

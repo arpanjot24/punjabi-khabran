@@ -140,6 +140,18 @@ final class Speaker {
         tts.setRate(RATES[Math.max(0, Math.min(RATES.length - 1, i))]);
     }
 
+    /**
+     * One step slower or faster for everything read aloud (saved, shared with the story screen); takes effect from
+     * the next sentence. Returns false at the slowest or fastest.
+     */
+    boolean stepRate(int delta) {
+        int i = Ui.prefs(ctx).getInt("rate", 2), j = Math.max(0, Math.min(RATES.length - 1, i + delta));
+        if (i == j) return false;
+        Ui.prefs(ctx).edit().putInt("rate", j).apply();
+        if (tts != null) applyRate();
+        return true;
+    }
+
     /** The speed chosen with ਹੌਲੀ / ਤੇਜ਼ (1.0 = normal). */
     float rate() {
         int i = Ui.prefs(ctx).getInt("rate", 2);

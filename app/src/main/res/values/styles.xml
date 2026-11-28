@@ -30,4 +30,23 @@
         <item name="android:scaleType">fitCenter</item>
         <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
     </style>
+
+    <!-- the labelled control row under the title -->
+    <style name="CtlBtn">
+        <item name="android:layout_width">46dp</item>
+        <item name="android:layout_height">42dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/btn_outline</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="CtlLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">6dp</item>
+        <item name="android:textColor">@color/meta</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineSpacingMultiplier">0.9</item>
+    </style>
 </resources>
