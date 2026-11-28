@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ</string>
+    <string name="smaller">ਅ−</string>
+    <string name="bigger">ਅ+</string>
+    <string name="back">‹ ਪਿੱਛੇ</string>
+    <string name="listen">🔊  ਖ਼ਬਰ ਸੁਣੋ</string>
+    <string name="stop">⏹  ਸੁਣਨਾ ਬੰਦ ਕਰੋ</string>
+    <string name="slower">− ਹੌਲੀ</string>
+    <string name="faster">ਤੇਜ਼ +</string>
+    <string name="loading">ਖ਼ਬਰਾਂ ਆ ਰਹੀਆਂ ਹਨ…</string>
+    <string name="loading_full">ਪੂਰੀ ਖ਼ਬਰ ਆ ਰਹੀ ਹੈ…</string>
+    <string name="no_internet">ਇੰਟਰਨੈੱਟ ਨਹੀਂ ਚੱਲ ਰਿਹਾ। ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ ਦਿਖਾ ਰਹੇ ਹਾਂ।</string>
+    <string name="empty">ਹਾਲੇ ਕੋਈ ਖ਼ਬਰ ਨਹੀਂ। ਇੰਟਰਨੈੱਟ ਚਾਲੂ ਕਰਕੇ ਸਕਰੀਨ ਨੂੰ ਹੇਠਾਂ ਖਿੱਚੋ।</string>
+    <string name="pull">ਤਾਜ਼ਾ ਖ਼ਬਰਾਂ ਲਈ ਹੇਠਾਂ ਖਿੱਚੋ</string>
+    <string name="release">ਹੁਣ ਛੱਡ ਦਿਓ</string>
+    <string name="about">ਖ਼ਬਰਾਂ: ਬੀਬੀਸੀ ਪੰਜਾਬੀ, ਪੰਜਾਬੀ ਟ੍ਰਿਬਿਊਨ, ਨਿਊਜ਼18 ਪੰਜਾਬ, ਜਗ ਬਾਣੀ, ਪੀਟੀਸੀ ਨਿਊਜ਼, ਟੀਵੀ9 ਪੰਜਾਬੀ, ਚੜ੍ਹਦੀ ਕਲਾ, ਪ੍ਰੋ ਪੰਜਾਬ ਟੀਵੀ, ਗਲੋਬਲ ਪੰਜਾਬ ਟੀਵੀ, ਦ ਹਿੰਦੂ, ਇੰਡੀਅਨ ਐਕਸਪ੍ਰੈੱਸ, ਹਿੰਦੁਸਤਾਨ ਟਾਈਮਜ਼ (ਅੰਗਰੇਜ਼ੀ ਤੋਂ ਅਨੁਵਾਦ)\n\nਬੱਸ, ਇੰਨੀਆਂ ਹੀ ਖ਼ਬਰਾਂ · Developed by Arpanjot\nਸੰਪਰਕ: arpanjot24@gmail.com</string>
+    <string name="refreshing">ਤਾਜ਼ਾ ਖ਼ਬਰਾਂ ਆ ਰਹੀਆਂ ਹਨ…</string>
+    <string name="updated">ਖ਼ਬਰਾਂ ਤਾਜ਼ਾ ਹੋ ਗਈਆਂ</string>
+    <string name="read_full">ਪੂਰੀ ਖ਼ਬਰ ›</string>
+    <string name="hint_first">↑ ਅਗਲੀ  ·  ↓ ਤਾਜ਼ਾ ਕਰੋ</string>
+    <string name="hint">↑ ਅਗਲੀ ਖ਼ਬਰ</string>
+    <string name="hint_last">ਬੱਸ, ਇੰਨੀਆਂ ਹੀ ਖ਼ਬਰਾਂ · Developed by Arpanjot</string>
+    <string name="read_mark">✓ ਪੜ੍ਹ ਲਈ</string>
+    <string name="translated">ਅੰਗਰੇਜ਼ੀ ਤੋਂ ਅਨੁਵਾਦ</string>
+    <string name="open_site">ਪੂਰੀ ਖ਼ਬਰ ਵੈੱਬਸਾਈਟ ਤੇ ਦੇਖੋ</string>
+</resources>

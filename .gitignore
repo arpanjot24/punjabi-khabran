@@ -1,0 +1,10 @@
+# build output
+build/
+.gradle/
+*.apk
+# this computer only
+local.properties
+# signing keys: never public
+keystore.properties
+*.jks
+*.keystore

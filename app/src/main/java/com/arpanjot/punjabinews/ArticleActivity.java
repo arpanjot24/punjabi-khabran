@@ -1,0 +1,268 @@
+package com.arpanjot.punjabinews;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.tts.UtteranceProgressListener;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Full story in big text, with read-aloud (and its speed) when the phone has a Punjabi voice. */
+public class ArticleActivity extends Activity {
+    private static final Locale PUNJABI = new Locale("pa", "IN");
+    private static final float[] RATES = {0.6f, 0.75f, 0.9f, 1.0f, 1.15f, 1.3f, 1.5f, 1.75f};
+    private static final int DEFAULT_RATE = 2;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private NewsItem item;
+    private List<String> paras = new ArrayList<>();
+    private TextView headline, meta, body, status, listen, speed;
+    private View audio;
+    private Tts tts;
+    private boolean ttsReady, speaking;
+    private final List<String> chunks = new ArrayList<>();
+    private volatile int currentChunk, currentOffset; // where the voice is now
+    private volatile int generation, startChunk, startOffset; // the current reading, and where it began
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        item = MainActivity.opened;
+        if (item == null) { finish(); return; }
+        setContentView(R.layout.activity_article);
+        headline = findViewById(R.id.headline);
+        meta = findViewById(R.id.meta);
+        body = findViewById(R.id.body);
+        status = findViewById(R.id.status);
+        listen = findViewById(R.id.listen);
+        speed = findViewById(R.id.speed);
+        audio = findViewById(R.id.audio);
+        ImageView img = findViewById(R.id.image);
+
+        headline.setText(item.title);
+        String m = item.source + "  ·  " + Ui.ago(item.time);
+        if (item.english) m += "\n" + getString(R.string.translated);
+        meta.setText(m);
+        body.setText(item.summary);
+        if (item.image == null) img.setVisibility(View.GONE);
+        else ImageLoader.get(this).load(img, item.image, () -> img.setVisibility(View.GONE));
+        applySize();
+        showSpeed();
+
+        findViewById(R.id.back).setOnClickListener(v -> finish());
+        Ui.icons(listen, getString(R.string.listen));
+        findViewById(R.id.smaller).setOnClickListener(v -> { if (Ui.stepScale(this, -1)) applySize(); });
+        findViewById(R.id.bigger).setOnClickListener(v -> { if (Ui.stepScale(this, 1)) applySize(); });
+        findViewById(R.id.open).setOnClickListener(v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(item.link))); } catch (Exception ignored) { }
+        });
+        listen.setOnClickListener(v -> { if (speaking) stopSpeaking(); else speak(); });
+        findViewById(R.id.slower).setOnClickListener(v -> changeRate(-1));
+        findViewById(R.id.faster).setOnClickListener(v -> changeRate(1));
+        TextView voice = findViewById(R.id.voice);
+        Ui.icons(voice, "ਆਵਾਜ਼ " + (VoicePicker.choice(this) + 1) + " · ਬਦਲੋ");
+        voice.setOnClickListener(v -> {
+            int no = VoicePicker.next(this);
+            Ui.icons(voice, "ਆਵਾਜ਼ " + no + " · ਬਦਲੋ");
+            if (tts == null) return;
+            tts.prepare(getApplicationContext());
+            tts.setRate(RATES[rateIndex()]);
+            if (speaking) { // carry on from the word being spoken, in the new voice
+                int c = currentChunk, at = currentOffset;
+                tts.stop();
+                speakFrom(c, at);
+            } else {
+                speakSample();
+            }
+        });
+
+        if (BuildConfig.SAFE) setUpSummaryOnly();
+
+        new Thread(() -> {
+            NewsRepository repo = NewsRepository.get(this);
+            List<String> full = repo.body(item);
+            // public version: only the key points are shown (and read aloud); the full story is on the paper's website
+            List<String> kp = BuildConfig.SAFE ? repo.keyPoints(item) : null;
+            final List<String> p = BuildConfig.SAFE ? (kp != null ? kp : new ArrayList<>()) : full;
+            main.post(() -> {
+                if (isFinishing()) return;
+                if (BuildConfig.SAFE) {
+                    if (!p.isEmpty()) {
+                        paras = p;
+                        StringBuilder sb = new StringBuilder();
+                        for (String s : p) sb.append(sb.length() > 0 ? "\n\n" : "").append("●  ").append(s);
+                        body.setText(sb);
+                    }
+                    return;
+                }
+                if (!p.isEmpty()) {
+                    paras = p;
+                    body.setText(String.join("\n\n", p));
+                    status.setVisibility(View.GONE);
+                } else {
+                    if (item.summary != null) body.setText(item.summary);
+                    status.setText(item.summary == null || item.summary.isEmpty()
+                            ? "ਪੂਰੀ ਖ਼ਬਰ ਨਹੀਂ ਮਿਲੀ। ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।"
+                            : "ਇਹ ਖ਼ਬਰ ਦਾ ਛੋਟਾ ਰੂਪ ਹੈ। ਪੂਰੀ ਖ਼ਬਰ ਲਈ ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।");
+                }
+            });
+        }).start();
+
+        initTts();
+    }
+
+    /** Public version: say it is a summary, credit the paper, and make "read the full story on their website" the main button. */
+    private void setUpSummaryOnly() {
+        String paper = item.source.contains(" · ") ? item.source.substring(0, item.source.indexOf(" · ")) : item.source;
+        status.setText("ਇਹ ਖ਼ਬਰ ਦਾ ਛੋਟਾ ਸਾਰ ਹੈ। ਪੂਰੀ ਖ਼ਬਰ " + paper + " ਦੀ ਵੈੱਬਸਾਈਟ ਤੇ ਪੜ੍ਹੋ।"
+                + (item.english ? "\n(ਸਾਰ ਅੰਗਰੇਜ਼ੀ ਤੋਂ ਅਨੁਵਾਦ ਕੀਤਾ ਗਿਆ ਹੈ)" : ""));
+        status.setVisibility(View.VISIBLE);
+        TextView open = findViewById(R.id.open);
+        open.setText("ਪੂਰੀ ਖ਼ਬਰ ਪੜ੍ਹੋ — " + paper + "  ›");
+        open.setBackgroundResource(R.drawable.btn_listen);
+        open.setTextColor(0xFFFFFFFF);
+        Ui.face(open, android.graphics.Typeface.BOLD);
+        android.view.ViewGroup.LayoutParams lp = open.getLayoutParams();
+        lp.height = (int) (60 * getResources().getDisplayMetrics().density);
+        open.setLayoutParams(lp);
+    }
+
+    private void applySize() {
+        float s = Ui.scale(this);
+        headline.setTextSize(26 * s);
+        meta.setTextSize(16 * s);
+        body.setTextSize(21 * s);
+    }
+
+    // ---------------------------------------------------------------- read aloud
+
+    private int rateIndex() {
+        int i = Ui.prefs(this).getInt("rate", DEFAULT_RATE);
+        return Math.max(0, Math.min(RATES.length - 1, i));
+    }
+
+    private void showSpeed() {
+        float r = RATES[rateIndex()];
+        String num = String.format(Locale.ROOT, "%.2f", r).replaceAll("0+$", "").replaceAll("\\.$", "");
+        speed.setText("ਰਫ਼ਤਾਰ\n" + num + "x");
+    }
+
+    /** Slower / faster; takes effect at once, even in the middle of a story. */
+    private void changeRate(int delta) {
+        int i = rateIndex(), j = Math.max(0, Math.min(RATES.length - 1, i + delta));
+        if (i == j) return;
+        Ui.prefs(this).edit().putInt("rate", j).apply();
+        showSpeed();
+        if (tts == null) return;
+        tts.setRate(RATES[j]);
+        if (speaking) {
+            // carry on from the word being spoken, at the new speed
+            int c = currentChunk, at = currentOffset;
+            tts.stop();
+            speakFrom(c, at);
+        }
+    }
+
+    private void initTts() {
+        final Tts[] made = new Tts[1];
+        made[0] = Tts.create(this, ok -> main.post(() -> {
+            if (made[0] != tts || !ok || isFinishing()) return; // keep the listen buttons hidden
+            tts.setRate(RATES[rateIndex()]);
+            tts.setListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) {
+                    int c = chunkOf(id);
+                    if (c >= 0) { currentChunk = c; currentOffset = c == startChunk ? startOffset : 0; }
+                }
+                // Google's voice tells us which word it is saying (Android 8+)
+                @Override public void onRangeStart(String id, int start, int end, int frame) {
+                    int c = chunkOf(id);
+                    if (c >= 0) { currentChunk = c; currentOffset = (c == startChunk ? startOffset : 0) + start; }
+                }
+                @Override public void onDone(String id) {
+                    if (chunkOf(id) == chunks.size() - 1) main.post(() -> setSpeaking(false));
+                }
+                @Override public void onError(String id) { if (chunkOf(id) >= 0) main.post(() -> setSpeaking(false)); }
+            });
+            ttsReady = true;
+            audio.setVisibility(View.VISIBLE);
+            findViewById(R.id.voice).setVisibility(Tts.useLocal(this) && LocalVoice.installed(this) ? View.GONE : View.VISIBLE);
+        }));
+        tts = made[0];
+    }
+
+    /** Chunk number of an utterance from the current reading ("g3_12" → 12); -1 for an older, stopped one. */
+    private int chunkOf(String id) {
+        String prefix = "g" + generation + "_";
+        if (id == null || !id.startsWith(prefix)) return -1;
+        try { return Integer.parseInt(id.substring(prefix.length())); } catch (Exception e) { return -1; }
+    }
+
+    /** A short line in the newly chosen voice, so she can hear what it sounds like. */
+    private void speakSample() {
+        if (!ttsReady) return;
+        generation++;
+        tts.speak("ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ। ਇਹ ਆਵਾਜ਼ " + (VoicePicker.choice(this) + 1) + " ਹੈ।", Tts.FLUSH, "sample");
+    }
+
+    private void speak() {
+        if (!ttsReady) return;
+        chunks.clear();
+        List<String> parts = new ArrayList<>();
+        parts.add(Speech.spokenTitle(item.title));
+        if (paras.isEmpty()) parts.add(item.summary); else parts.addAll(paras);
+        int max = tts.maxInput();
+        for (String c : parts) {
+            if (c == null || c.isEmpty()) continue;
+            c = Speech.forSpeech(c); // English abbreviations and symbols said the Punjabi way
+            // one sentence per chunk: natural pauses, and little to repeat if the engine can't report words
+            for (String s : c.split("(?<=[।?!])\\s+")) {
+                for (int i = 0; i < s.length(); i += max) chunks.add(s.substring(i, Math.min(s.length(), i + max)));
+            }
+        }
+        speakFrom(0, 0);
+    }
+
+    private void speakFrom(int from, int offset) {
+        Playback.get(this).pause(); // not over the ਖ਼ਬਰਨਾਮਾ or Akashvani
+        if (chunks.isEmpty() || from >= chunks.size()) return;
+        generation++;
+        String first = chunks.get(from);
+        offset = Math.max(0, Math.min(offset, first.length()));
+        while (offset > 0 && !Character.isWhitespace(first.charAt(offset - 1))) offset--; // start of the word
+        startChunk = from;
+        startOffset = offset;
+        currentChunk = from;
+        currentOffset = offset;
+        for (int k = from; k < chunks.size(); k++) {
+            String text = k == from ? first.substring(offset) : chunks.get(k);
+            tts.speak(text, k == from ? Tts.FLUSH : Tts.ADD, "g" + generation + "_" + k);
+        }
+        setSpeaking(true);
+    }
+
+    private void stopSpeaking() {
+        if (tts != null) tts.stop();
+        setSpeaking(false);
+    }
+
+    private void setSpeaking(boolean on) {
+        speaking = on;
+        Ui.icons(listen, getString(on ? R.string.stop : R.string.listen));
+        // keep the screen on while listening
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    @Override protected void onDestroy() {
+        if (tts != null) { tts.shutdown(); tts = null; }
+        super.onDestroy();
+    }
+}
