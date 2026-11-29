@@ -39,8 +39,8 @@ public class PlaybackService extends Service {
         super.onCreate();
         running = true;
         pb = Playback.get(this);
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "ਖ਼ਬਰਨਾਮਾ ਅਤੇ ਰੇਡੀਓ", NotificationManager.IMPORTANCE_LOW);
-        ch.setDescription("ਜੋ ਸੁਣ ਰਹੇ ਹੋ, ਉਸ ਦੇ ਬਟਨ");
+        NotificationChannel ch = new NotificationChannel(CHANNEL, Ui.L("ਖ਼ਬਰਨਾਮਾ ਅਤੇ ਰੇਡੀਓ"), NotificationManager.IMPORTANCE_LOW);
+        ch.setDescription(Ui.L("ਜੋ ਸੁਣ ਰਹੇ ਹੋ, ਉਸ ਦੇ ਬਟਨ"));
         ch.setShowBadge(false);
         getSystemService(NotificationManager.class).createNotificationChannel(ch);
 
@@ -124,10 +124,10 @@ public class PlaybackService extends Service {
                 .setOngoing(!paused)
                 .setShowWhen(false)
                 .setColor(getColor(R.color.accent))
-                .addAction(act(bulletin || !pb.active() ? R.drawable.ic_prev : R.drawable.ic_rewind, "ਪਿੱਛੇ", PREV, 1))
-                .addAction(act(paused ? R.drawable.ic_play : R.drawable.ic_pause, paused ? "ਚਲਾਓ" : "ਰੋਕੋ", TOGGLE, 2))
-                .addAction(act(bulletin || !pb.active() ? R.drawable.ic_next : R.drawable.ic_forward, "ਅੱਗੇ", NEXT, 3))
-                .addAction(act(R.drawable.ic_close, "ਬੰਦ ਕਰੋ", STOP, 4))
+                .addAction(act(bulletin || !pb.active() ? R.drawable.ic_prev : R.drawable.ic_rewind, Ui.L("ਪਿੱਛੇ"), PREV, 1))
+                .addAction(act(paused ? R.drawable.ic_play : R.drawable.ic_pause, paused ? Ui.L("ਚਲਾਓ") : Ui.L("ਰੋਕੋ"), TOGGLE, 2))
+                .addAction(act(bulletin || !pb.active() ? R.drawable.ic_next : R.drawable.ic_forward, Ui.L("ਅੱਗੇ"), NEXT, 3))
+                .addAction(act(R.drawable.ic_close, Ui.L("ਬੰਦ ਕਰੋ"), STOP, 4))
                 .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())
                         .setShowActionsInCompactView(0, 1, 2));
         return b.build();

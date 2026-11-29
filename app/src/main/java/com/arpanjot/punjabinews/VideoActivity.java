@@ -53,7 +53,7 @@ public class VideoActivity extends Activity {
 
     // ---------------------------------------------------------------- picture-in-picture
 
-    private boolean resumed, pip;
+    private boolean resumed, pip, toNewsLater;
 
     @Override protected void onResume() { super.onResume(); resumed = true; }
     @Override protected void onPause() { super.onPause(); resumed = false; }
@@ -73,9 +73,8 @@ public class VideoActivity extends Activity {
     /** ‹ ਪਿੱਛੇ: back to the news, the picture keeps playing in the corner. */
     private void backToNews() {
         if (playingNow() && Ui.pipBlocked(this)) { Ui.askPip(this); return; } // switched off on this phone
-        if (playingNow() && toPip()) {
-            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-        } else finish();
+        if (playingNow() && toPip()) toNewsLater = true; // the news comes forward once the small window has settled
+        else finish();
     }
 
     @Override public void onBackPressed() { backToNews(); }
@@ -83,6 +82,14 @@ public class VideoActivity extends Activity {
     @Override public void onPictureInPictureModeChanged(boolean in, android.content.res.Configuration c) {
         super.onPictureInPictureModeChanged(in, c);
         pip = in;
+        // some phones (Xiaomi) close the small window if another screen opens while it is still forming: wait a moment
+        if (in && toNewsLater) {
+            toNewsLater = false;
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                if (pip && !isFinishing()) startActivity(new Intent(this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            }, 900);
+        }
         pipHeight = (int) (c.screenHeightDp * getResources().getDisplayMetrics().density);
         showChrome(!in);
         // the small window's ✕: it closes without coming back to full screen
@@ -90,6 +97,8 @@ public class VideoActivity extends Activity {
     }
 
     private boolean playerReady, ttsDone, started;
+
+    @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -109,7 +118,7 @@ public class VideoActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding((int) (10 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
         TextView back = new TextView(this);
-        back.setText("‹ ਪਿੱਛੇ");
+        back.setText(Ui.L("‹ ਪਿੱਛੇ"));
         back.setTextSize(18);
         back.setTextColor(getColor(R.color.text));
         Ui.face(back, android.graphics.Typeface.BOLD);
@@ -118,7 +127,7 @@ public class VideoActivity extends Activity {
         back.setOnClickListener(v -> backToNews());
         bar.addView(back);
         TextView name = new TextView(this);
-        Ui.icons(name, debate ? "🗣 " + getIntent().getStringExtra("label") : "📺 ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ");
+        Ui.icons(name, debate ? "🗣 " + getIntent().getStringExtra("label") : Ui.L("📺 ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ"));
         name.setMaxLines(1);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setTextSize(21);
@@ -134,7 +143,7 @@ public class VideoActivity extends Activity {
         pad = (int) (16 * d);
         body.setPadding(pad, pad, pad, pad);
         TextView kicker = new TextView(this);
-        kicker.setText(debate ? "ਬਹਿਸ" : "ਤਾਜ਼ਾ ਵੀਡੀਓ");
+        kicker.setText(debate ? Ui.L("ਬਹਿਸ") : Ui.L("ਤਾਜ਼ਾ ਵੀਡੀਓ"));
         kicker.setTextSize(15 * scale);
         kicker.setTextColor(getColor(R.color.accent));
         Ui.face(kicker, android.graphics.Typeface.BOLD);
@@ -165,7 +174,7 @@ public class VideoActivity extends Activity {
         status.setTextColor(getColor(R.color.text2));
         status.setGravity(Gravity.CENTER);
         status.setPadding(0, (int) (12 * d), 0, (int) (12 * d));
-        status.setText("ਵੀਡੀਓ ਲੋਡ ਹੋ ਰਹੀ ਹੈ…");
+        status.setText(Ui.L("ਵੀਡੀਓ ਲੋਡ ਹੋ ਰਹੀ ਹੈ…"));
         body.addView(status);
 
         pauseBtn = new TextView(this);
@@ -183,7 +192,7 @@ public class VideoActivity extends Activity {
 
         // 🌙: screen almost black while the sound plays on (like listening with the screen off); any tap wakes it
         TextView dark = new TextView(this);
-        Ui.icons(dark, "🌙  ਸਕਰੀਨ ਹਨੇਰੀ ਕਰੋ · ਸਿਰਫ਼ ਆਵਾਜ਼ ਸੁਣੋ");
+        Ui.icons(dark, Ui.L("🌙  ਸਕਰੀਨ ਹਨੇਰੀ ਕਰੋ · ਸਿਰਫ਼ ਆਵਾਜ਼ ਸੁਣੋ"));
         dark.setGravity(Gravity.CENTER);
         dark.setTextSize(17 * Math.min(scale, 1.15f));
         Ui.face(dark, android.graphics.Typeface.BOLD);
@@ -196,7 +205,7 @@ public class VideoActivity extends Activity {
         body.addView(dark, dlp);
 
         toYoutube = new TextView(this);
-        toYoutube.setText("YouTube ਵਿੱਚ ਖੋਲ੍ਹੋ");
+        toYoutube.setText(Ui.L("YouTube ਵਿੱਚ ਖੋਲ੍ਹੋ"));
         toYoutube.setTextSize(17 * Math.min(scale, 1.15f));
         toYoutube.setGravity(Gravity.CENTER);
         toYoutube.setTextColor(getColor(R.color.text));
@@ -230,7 +239,7 @@ public class VideoActivity extends Activity {
     }
 
     /**
-     * "ਇਸ ਵੀਡੀਓ ਦੇ ਮੁੱਦੇ": each matter from the video's title as a point, and under it the day's written news
+     * Ui.L("ਇਸ ਵੀਡੀਓ ਦੇ ਮੁੱਦੇ"): each matter from the video's title as a point, and under it the day's written news
      * about it from Punjab's papers (a tap opens the story). What is said in the video itself cannot be read by
      * an app, so this is a companion to it, not a summary of it — and the page says so.
      */
@@ -255,7 +264,7 @@ public class VideoActivity extends Activity {
             if (isFinishing() || found.isEmpty()) return;
             float d = getResources().getDisplayMetrics().density;
             TextView h = new TextView(this);
-            h.setText("ਇਸ ਵੀਡੀਓ ਦੇ ਮੁੱਦੇ");
+            h.setText(Ui.L("ਇਸ ਵੀਡੀਓ ਦੇ ਮੁੱਦੇ"));
             h.setTextSize(19 * scale);
             h.setTextColor(getColor(R.color.accent));
             Ui.face(h, android.graphics.Typeface.BOLD);
@@ -263,8 +272,8 @@ public class VideoActivity extends Activity {
             boolean any = false;
             for (VideoTopics.Topic t : found) if (!t.news.isEmpty()) any = true;
             TextView note = new TextView(this);
-            note.setText(any ? "ਵੀਡੀਓ ਵਿੱਚ ਕੀ ਕਿਹਾ ਗਿਆ, ਉਹ ਐਪ ਨਹੀਂ ਪੜ੍ਹ ਸਕਦੀ। ਹੇਠਾਂ ਇਨ੍ਹਾਂ ਮੁੱਦਿਆਂ ਬਾਰੇ ਅਖ਼ਬਾਰਾਂ ਦੀਆਂ ਲਿਖਤੀ ਖ਼ਬਰਾਂ ਹਨ।"
-                    : "ਵੀਡੀਓ ਵਿੱਚ ਕੀ ਕਿਹਾ ਗਿਆ, ਉਹ ਐਪ ਨਹੀਂ ਪੜ੍ਹ ਸਕਦੀ। ਇਹ ਮੁੱਦੇ ਵੀਡੀਓ ਦੇ ਸਿਰਲੇਖ ਵਿੱਚੋਂ ਹਨ।");
+            note.setText(any ? Ui.L("ਵੀਡੀਓ ਵਿੱਚ ਕੀ ਕਿਹਾ ਗਿਆ, ਉਹ ਐਪ ਨਹੀਂ ਪੜ੍ਹ ਸਕਦੀ। ਹੇਠਾਂ ਇਨ੍ਹਾਂ ਮੁੱਦਿਆਂ ਬਾਰੇ ਅਖ਼ਬਾਰਾਂ ਦੀਆਂ ਲਿਖਤੀ ਖ਼ਬਰਾਂ ਹਨ।")
+                    : Ui.L("ਵੀਡੀਓ ਵਿੱਚ ਕੀ ਕਿਹਾ ਗਿਆ, ਉਹ ਐਪ ਨਹੀਂ ਪੜ੍ਹ ਸਕਦੀ। ਇਹ ਮੁੱਦੇ ਵੀਡੀਓ ਦੇ ਸਿਰਲੇਖ ਵਿੱਚੋਂ ਹਨ।"));
             note.setTextSize(14 * scale);
             note.setTextColor(getColor(R.color.meta));
             note.setPadding(0, (int) (2 * d), 0, (int) (8 * d));
@@ -284,7 +293,7 @@ public class VideoActivity extends Activity {
                     String g = gist.get(n);
                     if (g != null) sb.append("\n").append(g);
                     int at = sb.length();
-                    sb.append("\n").append(n.source).append("  ·  ").append(Ui.ago(n.time)).append("  ·  ਪੂਰੀ ਖ਼ਬਰ ›");
+                    sb.append("\n").append(n.source).append("  ·  ").append(Ui.ago(n.time)).append(Ui.L("  ·  ਪੂਰੀ ਖ਼ਬਰ ›"));
                     sb.setSpan(new android.text.style.RelativeSizeSpan(0.82f), at, sb.length(), 0);
                     sb.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.accent)), at, sb.length(), 0);
                     TextView card = new TextView(this);
@@ -310,6 +319,7 @@ public class VideoActivity extends Activity {
 
     /** The player fills the screen's width (16:9), but never more than 60% of its height (e.g. turned sideways). */
     private void sizePlayer() {
+        if (web == null) return; // (the video was closed or reopened meanwhile)
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
         int w = m.widthPixels - (int) (32 * m.density), h = w * 9 / 16;
         int maxH = (int) (m.heightPixels * 0.6f);
@@ -328,7 +338,7 @@ public class VideoActivity extends Activity {
         WindowManager.LayoutParams a = getWindow().getAttributes();
         a.screenBrightness = on ? 0.0f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         getWindow().setAttributes(a);
-        if (on) android.widget.Toast.makeText(this, "ਸਕਰੀਨ ਨੂੰ ਛੂਹੋ — ਰੌਸ਼ਨੀ ਵਾਪਸ ਆ ਜਾਵੇਗੀ", android.widget.Toast.LENGTH_SHORT).show();
+        if (on) android.widget.Toast.makeText(this, Ui.L("ਸਕਰੀਨ ਨੂੰ ਛੂਹੋ — ਰੌਸ਼ਨੀ ਵਾਪਸ ਆ ਜਾਵੇਗੀ"), android.widget.Toast.LENGTH_SHORT).show();
     }
 
     /** While dark, the first touch only brings the light back (it doesn't press anything). */
@@ -361,7 +371,7 @@ public class VideoActivity extends Activity {
     private final class Bridge {
         @JavascriptInterface public void ready() { main.post(() -> { playerReady = true; maybePlay(); }); }
         @JavascriptInterface public void error(int code) {
-            main.post(() -> status.setText("ਇਹ ਵੀਡੀਓ ਐਪ ਵਿੱਚ ਨਹੀਂ ਚੱਲ ਸਕੀ। ਹੇਠਾਂ ਦਿੱਤੇ ਬਟਨ ਨਾਲ YouTube ਵਿੱਚ ਸੁਣੋ।"));
+            main.post(() -> status.setText(Ui.L("ਇਹ ਵੀਡੀਓ ਐਪ ਵਿੱਚ ਨਹੀਂ ਚੱਲ ਸਕੀ। ਹੇਠਾਂ ਦਿੱਤੇ ਬਟਨ ਨਾਲ YouTube ਵਿੱਚ ਸੁਣੋ।")));
             Ui.log("PNVideo", "player error " + code);
         }
         @JavascriptInterface public void state(int s) {
@@ -370,9 +380,9 @@ public class VideoActivity extends Activity {
                 // YouTube's states: 1 playing, 2 paused, 0 ended, 3 loading
                 if (s == 1 && !debate) PtvVideo.markHeard(VideoActivity.this);
                 playing = s == 1 || s == 3;
-                Ui.icons(status, s == 1 ? "🔊 ਚੱਲ ਰਹੀ ਹੈ" : s == 2 ? "⏸ ਰੁਕੀ ਹੋਈ ਹੈ" : s == 0 ? "ਵੀਡੀਓ ਖ਼ਤਮ ਹੋਈ।" : "ਲੋਡ ਹੋ ਰਹੀ ਹੈ…");
+                Ui.icons(status, s == 1 ? Ui.L("🔊 ਚੱਲ ਰਹੀ ਹੈ") : s == 2 ? Ui.L("⏸ ਰੁਕੀ ਹੋਈ ਹੈ") : s == 0 ? Ui.L("ਵੀਡੀਓ ਖ਼ਤਮ ਹੋਈ।") : Ui.L("ਲੋਡ ਹੋ ਰਹੀ ਹੈ…"));
                 pauseBtn.setVisibility(View.VISIBLE);
-                Ui.icons(pauseBtn, playing ? "⏸  ਰੋਕੋ" : "▶  ਚਲਾਓ");
+                Ui.icons(pauseBtn, playing ? Ui.L("⏸  ਰੋਕੋ") : Ui.L("▶  ਚਲਾਓ"));
                 pauseBtn.setBackgroundResource(playing ? R.drawable.btn_listen : R.drawable.btn_outline);
                 pauseBtn.setTextColor(playing ? 0xFFFFFFFF : getColor(R.color.text));
             });

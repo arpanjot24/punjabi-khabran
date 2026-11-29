@@ -14,6 +14,7 @@ final class NewsItem {
     long time;
     int cats;        // bit mask of NewsRepository.CAT_*
     boolean english; // came from an English paper and was translated
+    String enTitle, enSummary; // an English paper's own headline and summary (for the English mode)
     boolean detailed; // full page already fetched (picture, summary, text)
     int cov = 1;      // how many papers carried this story
 
@@ -28,6 +29,7 @@ final class NewsItem {
         o.put("time", time);
         o.put("cats", cats);
         if (english) o.put("en", true);
+        if (enTitle != null) { o.put("et", enTitle); o.put("es", enSummary == null ? "" : enSummary); }
         if (detailed) o.put("det", true);
         if (cov > 1) o.put("cov", cov);
         return o;
@@ -44,6 +46,8 @@ final class NewsItem {
         n.time = o.optLong("time");
         n.cats = o.optInt("cats");
         n.english = o.optBoolean("en");
+        n.enTitle = o.has("et") ? o.optString("et") : null;
+        n.enSummary = o.has("es") ? o.optString("es") : null;
         n.detailed = o.optBoolean("det");
         n.cov = o.optInt("cov", 1);
         return n;

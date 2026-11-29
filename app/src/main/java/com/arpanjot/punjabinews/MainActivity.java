@@ -34,10 +34,10 @@ public class MainActivity extends Activity {
     // tab 0 is the short list of the day's most important stories (not a category)
     // tab 0: every headline in one compact list; tab 1 (opens first): the day's most important stories
     // the last "tab" opens the archive of earlier days instead of a list
-    // "🗣 ਬਹਿਸਾਂ": the TV channels' daily debates (family version only); live TV is the 📺 button in the top bar
+    // Ui.L("🗣 ਬਹਿਸਾਂ"): the TV channels' daily debates (family version only); live TV is the 📺 button in the top bar
     private static final int HEADLINES = -1, IMPORTANT = 0, ARCHIVE = -2, DEBATES = -3, DEFAULT_TAB = 1;
-    private static final String[] BASE_NAMES = {"📋 ਸੁਰਖ਼ੀਆਂ", "⭐ ਅਹਿਮ", "ਲੇਖ", "🔬 ਵਿਗਿਆਨ", "ਮੁੱਖ ਖ਼ਬਰਾਂ", "ਪੰਜਾਬ", "ਦੇਸ਼",
-            "ਦੁਨੀਆ", "ਖੇਡਾਂ", "📅 ਪੁਰਾਣੀਆਂ"};
+    private static final String[] BASE_NAMES = {Ui.L("📋 ਸੁਰਖ਼ੀਆਂ"), Ui.L("⭐ ਅਹਿਮ"), Ui.L("ਲੇਖ"), Ui.L("🔬 ਵਿਗਿਆਨ"), Ui.L("ਮੁੱਖ ਖ਼ਬਰਾਂ"), Ui.L("ਪੰਜਾਬ"), Ui.L("ਦੇਸ਼"),
+            Ui.L("ਦੁਨੀਆ"), Ui.L("ਖੇਡਾਂ"), Ui.L("📅 ਪੁਰਾਣੀਆਂ")};
     private static final int[] BASE_CATS = {HEADLINES, IMPORTANT, NewsRepository.CAT_LEKH, NewsRepository.CAT_VIGYAN,
             NewsRepository.CAT_MAIN, NewsRepository.CAT_PUNJAB, NewsRepository.CAT_DESH, NewsRepository.CAT_DUNIYA,
             NewsRepository.CAT_KHED, ARCHIVE};
@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     /** The 🗣 ਬਹਿਸਾਂ tab sits right after ⭐ ਅਹਿਮ; the public "share" version has no TV. */
     private static String[] tabNames() {
         List<String> l = new ArrayList<>(java.util.Arrays.asList(BASE_NAMES));
-        if (!BuildConfig.SAFE) l.add(2, "🗣 ਬਹਿਸਾਂ");
+        if (!BuildConfig.SAFE) l.add(2, Ui.L("🗣 ਬਹਿਸਾਂ"));
         return l.toArray(new String[0]);
     }
 
@@ -70,16 +70,26 @@ public class MainActivity extends Activity {
     private static final class Headline {
         final NewsItem n;
         final int no;
-        Headline(NewsItem n, int no) { this.n = n; this.no = no; }
+        final Set<String> w;
+        /** The same story from other papers, shown as "+2 ਹੋਰ ਅਖ਼ਬਾਰ" on this line instead of lines of their own. */
+        final List<NewsItem> more = new ArrayList<>();
+        Headline(NewsItem n, int no) { this.n = n; this.no = no; this.w = words(n.title); }
     }
 
-    /** The "▶ ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ" button row at the top of ਸੁਰਖ਼ੀਆਂ. */
+    /** The line already showing this story (another paper's version of it), or null. */
+    private static Headline sameAs(List<Headline> shown, NewsItem n) {
+        Set<String> w = words(n.title);
+        for (Headline h : shown) if (sameStory(w, h.w)) return h;
+        return null;
+    }
+
+    /** The Ui.L("▶ ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ") button row at the top of ਸੁਰਖ਼ੀਆਂ. */
     private static final Object BULLETIN_BUTTON = new Object();
-    /** The "📅 ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ" button row at the end of the lists. */
+    /** The Ui.L("📅 ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ") button row at the end of the lists. */
     private static final Object ARCHIVE_BUTTON = new Object();
-    /** The "📻 ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ" button row under the ਖ਼ਬਰਨਾਮਾ button. */
+    /** The Ui.L("📻 ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ") button row under the ਖ਼ਬਰਨਾਮਾ button. */
     private static final Object RADIO_BUTTON = new Object();
-    /** The "📺 ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ · ਤਾਜ਼ਾ ਵੀਡੀਓ" row under the radio. */
+    /** The Ui.L("📺 ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ · ਤਾਜ਼ਾ ਵੀਡੀਓ") row under the radio. */
     private static final Object VIDEO_BUTTON = new Object();
 
     /**
@@ -88,7 +98,7 @@ public class MainActivity extends Activity {
      * and fit in the part's time ({@code budgetMs}, plus whatever earlier parts left unused).
      */
     private static final class Segment {
-        final String header, topic; // topic: "ਪੰਜਾਬ ਦੀਆਂ ਖ਼ਬਰਾਂ" → "ਹੁਣ ਪੰਜਾਬ ਦੀਆਂ ਖ਼ਬਰਾਂ।"
+        final String header, topic; // topic: Ui.L("ਪੰਜਾਬ ਦੀਆਂ ਖ਼ਬਰਾਂ") → Ui.L("ਹੁਣ ਪੰਜਾਬ ਦੀਆਂ ਖ਼ਬਰਾਂ।")
         final long budgetMs;
         final int atLeast, max, deep; // the first `deep` stories get two key points instead of one
         final double minRank;
@@ -108,7 +118,7 @@ public class MainActivity extends Activity {
 
     /** Today's news, grouped and ordered as the ਖ਼ਬਰਨਾਮਾ reads them (also how the ਸੁਰਖ਼ੀਆਂ list shows them). */
     private final List<Segment> plan = new ArrayList<>();
-    /** Every story the bulletin will read, for the "ਖ਼ਬਰ 8" label on the stop button. */
+    /** Every story the bulletin will read, for the Ui.L("ਖ਼ਬਰ 8") label on the stop button. */
     private final java.util.Map<String, Integer> bulletinNo = new java.util.HashMap<>();
     /** The numbers of the bulletin now playing (the list may be rebuilt meanwhile). */
     private java.util.Map<String, Integer> playingNo = new java.util.HashMap<>();
@@ -130,6 +140,8 @@ public class MainActivity extends Activity {
 
     /** Story picked from a card, handed to ArticleActivity. */
     static NewsItem opened;
+    /** The card's sentence being read when it was opened: the story screen goes on reading from there. */
+    static String resumeAt;
     /** Testing only (debug builds): the story screen starts reading by itself. */
     static boolean autoplayArticle;
 
@@ -156,6 +168,8 @@ public class MainActivity extends Activity {
     private View mini;
     private boolean scrolling;
     private long lastScrollEnd;
+
+    @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -212,7 +226,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.settings).setOnClickListener(v -> SettingsDialog.show(this));
         TextView tvb = findViewById(R.id.tvButton);
         if (BuildConfig.SAFE) tvb.setVisibility(View.GONE);
-        else { Ui.icons(tvb, tabletCards() ? "📺 ਟੀਵੀ" : "📺"); tvb.setOnClickListener(v -> openTv()); }
+        else { Ui.icons(tvb, tabletCards() ? Ui.L("📺 ਟੀਵੀ") : "📺"); tvb.setOnClickListener(v -> openTv()); }
         if (!tabletCards()) compactTop();
         findViewById(R.id.slowerAll).setOnClickListener(v -> changeSpeed(-1));
         findViewById(R.id.fasterAll).setOnClickListener(v -> changeSpeed(1));
@@ -226,11 +240,14 @@ public class MainActivity extends Activity {
             main.post(() -> {
                 all = cached;
                 show();
+                openFromAlert(getIntent());
                 if (System.currentTimeMillis() - repo.lastFetch() > STALE_MS || cached.isEmpty()) refresh();
             });
         });
         ImageLoader.get(this).prune(4L * 86400000L);
-        Updater.checkDaily(this); // a newer version on GitHub? a popup each time the app opens
+        NewsAlert.schedule(this); // news notifications, a few times a day
+        if (!Ui.langChosen(this)) Ui.askLang(this); // first start: ਪੰਜਾਬੀ or English?
+        else Updater.checkDaily(this); // a newer version on GitHub? a popup each time the app opens
         NewsRepository.removeOldAi(this); // (the AI summaries were taken out: free their space)
     }
 
@@ -251,9 +268,20 @@ public class MainActivity extends Activity {
         // a touch while the list is still sliding is a scroll, not a tap
         if (scrolling) return;
         List<String> summary = new ArrayList<>();
-        List<String> pts = repo.keyPoints(n);
-        if (pts != null) summary.addAll(pts);
+        List<String> pts = Ui.en ? null : repo.keyPoints(n);
+        if (Ui.en) { String es = EnglishNews.summary(n); if (es != null && !es.isEmpty()) summary.add(es); }
+        else if (pts != null) summary.addAll(pts);
         else if (n.summary != null && !n.summary.isEmpty()) summary.add(n.summary);
+        if (Ui.en) { // English: headline, then summary
+            List<String> say = new ArrayList<>();
+            say.add(Speech.slow(EnglishNews.title(n)));
+            say.add(Speech.pause(400));
+            say.addAll(summary);
+            if (!speaker.isBusy()) Ui.markRead(this, n.id);
+            radio.stop();
+            speaker.toggle(n.id, say);
+            return;
+        }
         // headline, then summary — but skip the headline when the summary begins by saying the same thing
         List<String> say = new ArrayList<>();
         if (summary.isEmpty() || !sameStart(n.title, summary.get(0))) {
@@ -270,7 +298,10 @@ public class MainActivity extends Activity {
     }
 
     private void open(NewsItem n) {
-        // the story screen has its own reader: a card being read stops, the ਖ਼ਬਰਨਾਮਾ waits (▶ carries on later)
+        // the story screen has its own reader: a card being read stops (and the story carries on from the same
+        // point there); the ਖ਼ਬਰਨਾਮਾ waits (▶ carries on later)
+        resumeAt = speaker.isSpeaking(n.id) ? speaker.cardNow(n.id) : null;
+        if (resumeAt != null) resumeAt = resumeAt.replaceAll("⟦[^⟧]*⟧", "");
         if (playback.bulletin()) playback.pause(); else speaker.stop();
         Ui.markRead(this, n.id);
         opened = n;
@@ -278,7 +309,7 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Compact card: "🎁 ਮੁਫ਼ਤ ਸਹੂਲਤਾਂ ਦੇ ਐਲਾਨ", then each state with its handout headlines as small tappable lines.
+     * Compact card: Ui.L("🎁 ਮੁਫ਼ਤ ਸਹੂਲਤਾਂ ਦੇ ਐਲਾਨ"), then each state with its handout headlines as small tappable lines.
      * Keeps these out of the important list without hiding them.
      */
     private View freebiesCard(Freebies f, View v) {
@@ -303,12 +334,12 @@ public class MainActivity extends Activity {
         t.setTextSize(16 * scale);
         SpannableStringBuilder sb = new SpannableStringBuilder();
         int s0 = sb.length();
-        sb.append("🎁 ਮੁਫ਼ਤ ਸਹੂਲਤਾਂ ਦੇ ਐਲਾਨ");
+        sb.append(Ui.L("🎁 ਮੁਫ਼ਤ ਸਹੂਲਤਾਂ ਦੇ ਐਲਾਨ"));
         sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), s0, sb.length(), 0);
         sb.setSpan(new ForegroundColorSpan(getColor(R.color.text)), s0, sb.length(), 0);
         sb.append("\n");
         int s1 = sb.length();
-        sb.append("ਸਰਕਾਰਾਂ ਅਤੇ ਪਾਰਟੀਆਂ ਦੀਆਂ ਮੁਫ਼ਤ ਚੀਜ਼ਾਂ ਦੀਆਂ ਘੋਸ਼ਣਾਵਾਂ");
+        sb.append(Ui.L("ਸਰਕਾਰਾਂ ਅਤੇ ਪਾਰਟੀਆਂ ਦੀਆਂ ਮੁਫ਼ਤ ਚੀਜ਼ਾਂ ਦੀਆਂ ਘੋਸ਼ਣਾਵਾਂ"));
         sb.setSpan(new RelativeSizeSpan(0.85f), s1, sb.length(), 0);
         sb.setSpan(new ForegroundColorSpan(getColor(R.color.meta)), s1, sb.length(), 0);
         int indent = (int) Math.ceil(t.getPaint().measureText("•  "));
@@ -342,16 +373,17 @@ public class MainActivity extends Activity {
         boolean now = n.id.equals(speaker.bulletinStory());
         if (now) v.setBackgroundColor(0xFFFFE9D6);
         else v.setBackgroundResource(android.R.drawable.list_selector_background);
-        t.setText(n.title);
+        t.setText(EnglishNews.title(n));
         t.setTextSize(19 * scale);
         Ui.face(t, read && !now ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
         Ui.icons(dot, now ? "🔊" : h.no + ".");
         dot.setTextColor(read ? 0xFF2E7D32 : getColor(R.color.accent));
         Ui.face(dot, android.graphics.Typeface.BOLD);
         dot.setTextSize(17 * scale);
-        String kind = Importance.kindLabel(n); // "ਬਿਆਨ" (one side's statement) or "ਵਿਚਾਰ" (analysis), shown as such
+        String kind = Importance.kindLabel(n); // Ui.L("ਬਿਆਨ") (one side's statement) or Ui.L("ਵਿਚਾਰ") (analysis), shown as such
         String meta = (kind != null ? kind + "  ·  " : "") + n.source + "  ·  " + Ui.ago(n.time);
-        if (n.english) meta += "  ·  " + getString(R.string.translated);
+        if (Ui.en != n.english) meta += "  ·  " + getString(R.string.translated);
+        if (!h.more.isEmpty()) meta += "  ·  +" + h.more.size() + Ui.L(" ਹੋਰ ਅਖ਼ਬਾਰ");
         m.setText(meta);
         m.setTextSize(14 * scale);
         v.setOnClickListener(x -> open(n));
@@ -397,7 +429,7 @@ public class MainActivity extends Activity {
         pause.setImageResource(paused ? R.drawable.ic_play : R.drawable.ic_pause);
         close.setImageResource(R.drawable.ic_close);
         if (bulletin) {
-            sub.setText(playback.subtitle() + (paused ? "  ·  ਰੁਕਿਆ ਹੋਇਆ" : ""));
+            sub.setText(playback.subtitle() + (paused ? Ui.L("  ·  ਰੁਕਿਆ ਹੋਇਆ") : ""));
             title.setText(playback.title());
             prev.setImageResource(R.drawable.ic_prev);
             next.setImageResource(R.drawable.ic_next);
@@ -406,7 +438,7 @@ public class MainActivity extends Activity {
             pause.setOnClickListener(x -> { if (speaker.isPaused()) speaker.resumeBulletin(); else speaker.pauseBulletin(); });
             close.setOnClickListener(x -> speaker.stop());
         } else {
-            sub.setText("ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ" + (paused ? "  ·  ਰੁਕਿਆ ਹੋਇਆ" : ""));
+            sub.setText(Ui.L("ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ") + (paused ? Ui.L("  ·  ਰੁਕਿਆ ਹੋਇਆ") : ""));
             title.setText(radio.label() + "   ·   " + radio.progress());
             prev.setImageResource(R.drawable.ic_rewind);
             next.setImageResource(R.drawable.ic_forward);
@@ -468,7 +500,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Big "▶ ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ · ਲਗਭਗ 8 ਮਿੰਟ" button; while it plays: ⏹ and the controls ⏮ ਪਿਛਲੀ · ⏸ ਰੋਕੋ · ਅਗਲੀ ⏭. */
+    /** Big Ui.L("▶ ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ · ਲਗਭਗ 8 ਮਿੰਟ") button; while it plays: ⏹ and the controls ⏮ ਪਿਛਲੀ · ⏸ ਰੋਕੋ · ਅਗਲੀ ⏭. */
     private View bulletinButton(View v) {
         v = playerRow(v, 4);
         TextView b = v.findViewById(R.id.play);
@@ -479,16 +511,16 @@ public class MainActivity extends Activity {
         Integer no = speaker.bulletinStory() == null ? null : playingNo.get(speaker.bulletinStory());
         if (nothingNew) {
             // everything today has been heard or read: say so instead of repeating it
-            Ui.icons(b, "✓  ਅੱਜ ਦੀਆਂ ਸਾਰੀਆਂ ਖ਼ਬਰਾਂ ਸੁਣ ਲਈਆਂ\nਨਵੀਆਂ ਖ਼ਬਰਾਂ ਆਉਣ ਤੇ ਖ਼ਬਰਨਾਮਾ ਫਿਰ ਬਣੇਗਾ");
+            Ui.icons(b, Ui.L("✓  ਅੱਜ ਦੀਆਂ ਸਾਰੀਆਂ ਖ਼ਬਰਾਂ ਸੁਣ ਲਈਆਂ\nਨਵੀਆਂ ਖ਼ਬਰਾਂ ਆਉਣ ਤੇ ਖ਼ਬਰਨਾਮਾ ਫਿਰ ਬਣੇਗਾ"));
             b.setBackgroundResource(R.drawable.btn_outline);
             b.setTextColor(0xFF2E7D32);
         } else if (on) {
-            String where = no != null ? "  ·  ਖ਼ਬਰ " + no + " / " + playingNo.size() : "";
-            Ui.icons(b, (speaker.isPaused() ? "⏸  ਰੁਕਿਆ ਹੋਇਆ" : "⏹  ਖ਼ਬਰਨਾਮਾ ਬੰਦ ਕਰੋ") + where);
+            String where = no != null ? Ui.L("  ·  ਖ਼ਬਰ ") + no + " / " + playingNo.size() : "";
+            Ui.icons(b, (speaker.isPaused() ? Ui.L("⏸  ਰੁਕਿਆ ਹੋਇਆ") : Ui.L("⏹  ਖ਼ਬਰਨਾਮਾ ਬੰਦ ਕਰੋ")) + where);
             b.setBackgroundResource(speaker.isPaused() ? R.drawable.btn_outline : R.drawable.btn_listen);
             b.setTextColor(speaker.isPaused() ? getColor(R.color.text) : 0xFFFFFFFF);
         } else {
-            Ui.icons(b, "▶  ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ  ·  ਲਗਭਗ " + minutes(bulletinMs) + " ਮਿੰਟ");
+            Ui.icons(b, Ui.L("▶  ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ  ·  ਲਗਭਗ ") + minutes(bulletinMs) + Ui.L(" ਮਿੰਟ"));
             b.setBackgroundResource(R.drawable.btn_listen);
             b.setTextColor(0xFFFFFFFF);
         }
@@ -497,7 +529,7 @@ public class MainActivity extends Activity {
         b.setOnClickListener(x -> toggleBulletin());
         // two kinds of ਖ਼ਬਰਨਾਮਾ: short (headline + a point or two) or detailed (fewer stories, the full picture of each)
         boolean deep = deepBulletin();
-        controls(v, new String[]{(deep ? "" : "✓ ") + "ਛੋਟਾ ਖ਼ਬਰਨਾਮਾ", (deep ? "✓ " : "") + "ਵਿਸਥਾਰ ਵਾਲਾ", null},
+        controls(v, new String[]{(deep ? "" : "✓ ") + Ui.L("ਛੋਟਾ ਖ਼ਬਰਨਾਮਾ"), (deep ? "✓ " : "") + Ui.L("ਵਿਸਥਾਰ ਵਾਲਾ"), null},
                 new Runnable[]{() -> setDeep(false), () -> setDeep(true), null});
         return v;
     }
@@ -511,8 +543,8 @@ public class MainActivity extends Activity {
         if (deep == deepBulletin()) return;
         if (speaker.isSpeaking("bulletin")) speaker.stop();
         Ui.prefs(this).edit().putString("bulletinMode", deep ? "deep" : "short").apply();
-        Toast.makeText(this, deep ? "ਵਿਸਥਾਰ ਵਾਲਾ ਖ਼ਬਰਨਾਮਾ: ਘੱਟ ਖ਼ਬਰਾਂ, ਹਰ ਖ਼ਬਰ ਦੀ ਪੂਰੀ ਤਸਵੀਰ।"
-                : "ਛੋਟਾ ਖ਼ਬਰਨਾਮਾ: ਹਰ ਖ਼ਬਰ ਦੀ ਸੁਰਖ਼ੀ ਤੇ ਇੱਕ-ਦੋ ਗੱਲਾਂ।", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, deep ? Ui.L("ਵਿਸਥਾਰ ਵਾਲਾ ਖ਼ਬਰਨਾਮਾ: ਘੱਟ ਖ਼ਬਰਾਂ, ਹਰ ਖ਼ਬਰ ਦੀ ਪੂਰੀ ਤਸਵੀਰ।")
+                : Ui.L("ਛੋਟਾ ਖ਼ਬਰਨਾਮਾ: ਹਰ ਖ਼ਬਰ ਦੀ ਸੁਰਖ਼ੀ ਤੇ ਇੱਕ-ਦੋ ਗੱਲਾਂ।"), Toast.LENGTH_LONG).show();
         show();
     }
 
@@ -522,7 +554,7 @@ public class MainActivity extends Activity {
         // plan afresh, so stories heard or read since the list was made are left out
         if (TAB_CATS[tab] == HEADLINES) show();
         if (bulletinNo.isEmpty()) {
-            Toast.makeText(this, "ਅੱਜ ਦੀਆਂ ਸਾਰੀਆਂ ਖ਼ਬਰਾਂ ਤੁਸੀਂ ਸੁਣ ਜਾਂ ਪੜ੍ਹ ਚੁੱਕੇ ਹੋ", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Ui.L("ਅੱਜ ਦੀਆਂ ਸਾਰੀਆਂ ਖ਼ਬਰਾਂ ਤੁਸੀਂ ਸੁਣ ਜਾਂ ਪੜ੍ਹ ਚੁੱਕੇ ਹੋ"), Toast.LENGTH_LONG).show();
             return;
         }
         Ui.log("PNTiming", "bulletin planned " + bulletinNo.size() + " stories, ~" + bulletinMs / 1000 + "s");
@@ -564,15 +596,15 @@ public class MainActivity extends Activity {
         plan.clear();
         bulletinNo.clear();
         heardToday = 0;
-        Segment desh = new Segment("🇮🇳 ਦੇਸ਼", "ਦੇਸ਼ ਦੀਆਂ ਅਹਿਮ ਖ਼ਬਰਾਂ", 3 * 60_000L, 3, 8, 3, 2);
-        Segment punjab = new Segment("ਪੰਜਾਬ", "ਪੰਜਾਬ ਦੀਆਂ ਖ਼ਬਰਾਂ", 2 * 60_000L + 45_000L, 3, 8, 2, 2);
-        Segment siyasat = new Segment("🗳 ਸਿਆਸਤ", "ਸਿਆਸੀ ਹਲਚਲ", 60_000L, 1, 3, 0, 3);
-        Segment world = new Segment("🌍 ਦੁਨੀਆ", "ਦੁਨੀਆ ਭਰ ਦੀਆਂ ਖ਼ਬਰਾਂ", 80_000L, 2, 4, 0, 2);
-        Segment science = new Segment("🔬 ਵਿਗਿਆਨ", "ਵਿਗਿਆਨ ਦੀ ਦੁਨੀਆ ਤੋਂ", 45_000L, 1, 2, 0, 0);
-        Segment sports = new Segment("🏏 ਖੇਡਾਂ", "ਖੇਡਾਂ ਦੀਆਂ ਖ਼ਬਰਾਂ", 50_000L, 2, 3, 0, 1);
-        Segment good = new Segment("🌼 ਚੰਗੀ ਖ਼ਬਰ", null, 40_000L, 1, 1, 1, -99);
-        Segment other = new Segment("ਹੋਰ ਖ਼ਬਰਾਂ · ਖ਼ਬਰਨਾਮੇ ਵਿੱਚ ਨਹੀਂ");
-        Segment heard = new Segment("✓ ਪਹਿਲਾਂ ਸੁਣੀਆਂ ਜਾਂ ਪੜ੍ਹੀਆਂ");
+        Segment desh = new Segment(Ui.L("🇮🇳 ਦੇਸ਼"), Ui.L("ਦੇਸ਼ ਦੀਆਂ ਅਹਿਮ ਖ਼ਬਰਾਂ"), 3 * 60_000L, 3, 8, 3, 2);
+        Segment punjab = new Segment(Ui.L("ਪੰਜਾਬ"), Ui.L("ਪੰਜਾਬ ਦੀਆਂ ਖ਼ਬਰਾਂ"), 2 * 60_000L + 45_000L, 3, 8, 2, 2);
+        Segment siyasat = new Segment(Ui.L("🗳 ਸਿਆਸਤ"), Ui.L("ਸਿਆਸੀ ਹਲਚਲ"), 60_000L, 1, 3, 0, 3);
+        Segment world = new Segment(Ui.L("🌍 ਦੁਨੀਆ"), Ui.L("ਦੁਨੀਆ ਭਰ ਦੀਆਂ ਖ਼ਬਰਾਂ"), 80_000L, 2, 4, 0, 2);
+        Segment science = new Segment(Ui.L("🔬 ਵਿਗਿਆਨ"), Ui.L("ਵਿਗਿਆਨ ਦੀ ਦੁਨੀਆ ਤੋਂ"), 45_000L, 1, 2, 0, 0);
+        Segment sports = new Segment(Ui.L("🏏 ਖੇਡਾਂ"), Ui.L("ਖੇਡਾਂ ਦੀਆਂ ਖ਼ਬਰਾਂ"), 50_000L, 2, 3, 0, 1);
+        Segment good = new Segment(Ui.L("🌼 ਚੰਗੀ ਖ਼ਬਰ"), null, 40_000L, 1, 1, 1, -99);
+        Segment other = new Segment(Ui.L("ਹੋਰ ਖ਼ਬਰਾਂ · ਖ਼ਬਰਨਾਮੇ ਵਿੱਚ ਨਹੀਂ"));
+        Segment heard = new Segment(Ui.L("✓ ਪਹਿਲਾਂ ਸੁਣੀਆਂ ਜਾਂ ਪੜ੍ਹੀਆਂ"));
 
         // what has been heard or read (in the last two days): by id, and by headline for other papers' versions
         List<Set<String>> readTitles = new ArrayList<>();
@@ -595,7 +627,7 @@ public class MainActivity extends Activity {
             int h = Importance.goodNews(n);
             if (h > bestH) { best = n; bestH = h; }
         }
-        if (best != null) good.pool.add(best);
+        best = null; // no "good news" part: the news is told as it is
 
         // development stories and very big politics rank higher within the country and Punjab parts
         java.util.Map<NewsItem, Double> rank = new java.util.HashMap<>();
@@ -658,7 +690,7 @@ public class MainActivity extends Activity {
 
     /** Rough speaking time of a story in the bulletin (headline a little slower, a key point or two, pauses). */
     private long estimateMs(NewsItem n, int points) {
-        double chars = Speech.spokenTitle(n.title).length() * 1.15 + 12; // "ਖ਼ਬਰ 12।"
+        double chars = Speech.spokenTitle(n.title).length() * 1.15 + 12; // Ui.L("ਖ਼ਬਰ 12।")
         int sum = n.summary == null ? 0 : n.summary.length();
         for (int i = 0; i < points; i++) chars += sum > 40 ? Math.min(170, Math.max(60, sum / points)) : 120;
         return (long) (chars * 1000 / (CHARS_PER_SEC * speaker.rate())) + 350L * points + 900 + 400;
@@ -666,25 +698,29 @@ public class MainActivity extends Activity {
 
     /** Daily closing thought, so the bulletin ends on a positive note. */
     private static final String[] GOOD_THOUGHTS = {
-            "ਹਰ ਨਵਾਂ ਦਿਨ ਨਵੀਂ ਉਮੀਦ ਲੈ ਕੇ ਆਉਂਦਾ ਹੈ। ਖ਼ੁਸ਼ ਰਹੋ, ਤੰਦਰੁਸਤ ਰਹੋ।",
-            "ਛੋਟੀ ਜਿਹੀ ਮਦਦ ਵੀ ਕਿਸੇ ਦਾ ਦਿਨ ਬਦਲ ਸਕਦੀ ਹੈ। ਅੱਜ ਕਿਸੇ ਦੇ ਚਿਹਰੇ ਤੇ ਮੁਸਕਾਨ ਲਿਆਓ।",
-            "ਚੜ੍ਹਦੀ ਕਲਾ ਵਿੱਚ ਰਹੋ। ਹੌਸਲਾ ਹੀ ਸਭ ਤੋਂ ਵੱਡੀ ਤਾਕਤ ਹੈ।",
-            "ਸਿਹਤ ਸਭ ਤੋਂ ਵੱਡਾ ਧਨ ਹੈ। ਥੋੜ੍ਹਾ ਤੁਰੋ, ਪਾਣੀ ਪੀਓ, ਅਤੇ ਆਪਣਿਆਂ ਨਾਲ ਗੱਲਾਂ ਕਰੋ।",
-            "ਮਿਹਨਤ ਦਾ ਫਲ ਹਮੇਸ਼ਾ ਮਿੱਠਾ ਹੁੰਦਾ ਹੈ। ਅੱਜ ਦਾ ਦਿਨ ਚੰਗਾ ਬੀਤੇ।",
-            "ਮੁਸ਼ਕਲਾਂ ਆਉਂਦੀਆਂ ਹਨ ਤੇ ਲੰਘ ਜਾਂਦੀਆਂ ਹਨ। ਸਬਰ ਅਤੇ ਪਿਆਰ ਨਾਲ ਹਰ ਰਾਹ ਸੌਖਾ ਹੋ ਜਾਂਦਾ ਹੈ।",
-            "ਸ਼ੁਕਰਾਨਾ ਮਨ ਨੂੰ ਸ਼ਾਂਤ ਰੱਖਦਾ ਹੈ। ਜੋ ਹੈ, ਉਸ ਲਈ ਸ਼ੁਕਰਗੁਜ਼ਾਰ ਰਹੋ।"};
+            Ui.L("ਹਰ ਨਵਾਂ ਦਿਨ ਨਵੀਂ ਉਮੀਦ ਲੈ ਕੇ ਆਉਂਦਾ ਹੈ। ਖ਼ੁਸ਼ ਰਹੋ, ਤੰਦਰੁਸਤ ਰਹੋ।"),
+            Ui.L("ਛੋਟੀ ਜਿਹੀ ਮਦਦ ਵੀ ਕਿਸੇ ਦਾ ਦਿਨ ਬਦਲ ਸਕਦੀ ਹੈ। ਅੱਜ ਕਿਸੇ ਦੇ ਚਿਹਰੇ ਤੇ ਮੁਸਕਾਨ ਲਿਆਓ।"),
+            Ui.L("ਚੜ੍ਹਦੀ ਕਲਾ ਵਿੱਚ ਰਹੋ। ਹੌਸਲਾ ਹੀ ਸਭ ਤੋਂ ਵੱਡੀ ਤਾਕਤ ਹੈ।"),
+            Ui.L("ਸਿਹਤ ਸਭ ਤੋਂ ਵੱਡਾ ਧਨ ਹੈ। ਥੋੜ੍ਹਾ ਤੁਰੋ, ਪਾਣੀ ਪੀਓ, ਅਤੇ ਆਪਣਿਆਂ ਨਾਲ ਗੱਲਾਂ ਕਰੋ।"),
+            Ui.L("ਮਿਹਨਤ ਦਾ ਫਲ ਹਮੇਸ਼ਾ ਮਿੱਠਾ ਹੁੰਦਾ ਹੈ। ਅੱਜ ਦਾ ਦਿਨ ਚੰਗਾ ਬੀਤੇ।"),
+            Ui.L("ਮੁਸ਼ਕਲਾਂ ਆਉਂਦੀਆਂ ਹਨ ਤੇ ਲੰਘ ਜਾਂਦੀਆਂ ਹਨ। ਸਬਰ ਅਤੇ ਪਿਆਰ ਨਾਲ ਹਰ ਰਾਹ ਸੌਖਾ ਹੋ ਜਾਂਦਾ ਹੈ।"),
+            Ui.L("ਸ਼ੁਕਰਾਨਾ ਮਨ ਨੂੰ ਸ਼ਾਂਤ ਰੱਖਦਾ ਹੈ। ਜੋ ਹੈ, ਉਸ ਲਈ ਸ਼ੁਕਰਗੁਜ਼ਾਰ ਰਹੋ।")};
 
-    /** "ਸੱਤ" for 7: minutes are said in words, which the voice reads more naturally. */
-    private static final String[] NUMBER_WORDS = {"ਇੱਕ", "ਦੋ", "ਤਿੰਨ", "ਚਾਰ", "ਪੰਜ", "ਛੇ", "ਸੱਤ", "ਅੱਠ", "ਨੌਂ", "ਦਸ",
-            "ਗਿਆਰਾਂ", "ਬਾਰਾਂ"};
+    /** Ui.L("ਸੱਤ") for 7: minutes are said in words, which the voice reads more naturally. */
+    private static final String[] NUMBER_WORDS = {Ui.L("ਇੱਕ"), Ui.L("ਦੋ"), Ui.L("ਤਿੰਨ"), Ui.L("ਚਾਰ"), Ui.L("ਪੰਜ"), Ui.L("ਛੇ"), Ui.L("ਸੱਤ"), Ui.L("ਅੱਠ"), Ui.L("ਨੌਂ"), Ui.L("ਦਸ"),
+            Ui.L("ਗਿਆਰਾਂ"), Ui.L("ਬਾਰਾਂ")};
 
     /**
      * The ਖ਼ਬਰਨਾਮਾ, like a radio bulletin: a short welcome and how long it is; then each part (country, Punjab,
-     * politics, world, science, sports, good news), each story as "ਖ਼ਬਰ 3। headline" plus one or two short key
+     * politics, world, science, sports, good news), each story as Ui.L("ਖ਼ਬਰ 3। headline") plus one or two short key
      * points; then a positive thought and goodbye. The stories were chosen beforehand (see buildPlan).
      */
     private Speaker.Feed bulletinFeed(List<Segment> segments, long plannedMs) {
         final boolean shortDay = heardToday > 0 && plannedMs < 4 * 60_000L;
+        // the signature tune and greetings once every 4 hours (a second bulletin soon after goes straight to the news)
+        long lastGreet = Ui.prefs(this).getLong("greetAt", 0);
+        final boolean greet = System.currentTimeMillis() - lastGreet > 4 * 3600_000L;
+        if (greet) Ui.prefs(this).edit().putLong("greetAt", System.currentTimeMillis()).apply();
         final boolean deep = deepBulletin();
         return new Speaker.Feed() {
             int stage = -1;        // -1 welcome, then segment index, then closing
@@ -711,27 +747,29 @@ public class MainActivity extends Activity {
                     // then a longer pause before the next story
                     List<String> say = new ArrayList<>();
                     if (first) {
-                        say.add(sg.topic == null ? "ਅਤੇ ਅਖ਼ੀਰ ਵਿੱਚ, ਇੱਕ ਚੰਗੀ ਖ਼ਬਰ।"
-                                : (anyPart ? "ਹੁਣ " : "ਸਭ ਤੋਂ ਪਹਿਲਾਂ ") + sg.topic + "।");
+                        say.add(sg.topic == null ? Ui.L("ਅਤੇ ਅਖ਼ੀਰ ਵਿੱਚ, ਇੱਕ ਚੰਗੀ ਖ਼ਬਰ।")
+                                : (anyPart ? Ui.L("ਹੁਣ ") : Ui.L("ਸਭ ਤੋਂ ਪਹਿਲਾਂ ")) + sg.topic + "।");
                         say.add(Speech.pause(700));
                         anyPart = true;
                     }
-                    say.add(Speech.slow(Speech.spokenTitle(n.title))); // no "ਖ਼ਬਰ 3" before each story: it sounds mechanical
-                    List<String> g = gist(n, points);
+                    // no "ਖ਼ਬਰ 3" before each story: it sounds mechanical
+                    say.add(Speech.slow(Ui.en ? EnglishNews.now(MainActivity.this, n)[0] : Speech.spokenTitle(n.title)));
+                    List<String> g = Ui.en ? EnglishNews.lines(gist(n, points)) : gist(n, points);
                     for (String p : g) { say.add(Speech.pause(350)); say.add(p); }
                     say.add(Speech.pause(900));
                     return new Speaker.Item(n.id, say);
                 }
                 if (!closed) {
                     closed = true;
-                    int day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR);
                     List<String> say = new ArrayList<>();
-                    say.add(shortDay ? "ਹੁਣ ਤੱਕ ਦੀਆਂ ਨਵੀਆਂ ਖ਼ਬਰਾਂ ਇੰਨੀਆਂ ਹੀ ਸਨ। ਨਵੀਆਂ ਖ਼ਬਰਾਂ ਆਉਣ ਤੇ ਖ਼ਬਰਨਾਮਾ ਫਿਰ ਸੁਣੋ।"
-                            : "ਇਹ ਸਨ ਅੱਜ ਦੀਆਂ ਖ਼ਬਰਾਂ। ਬਾਕੀ ਖ਼ਬਰਾਂ ਤੁਸੀਂ ਸੂਚੀ ਵਿੱਚ ਪੜ੍ਹ ਸਕਦੇ ਹੋ।");
-                    say.add(Speech.pause(700));
-                    say.add(GOOD_THOUGHTS[day % GOOD_THOUGHTS.length]);
-                    say.add(Speech.pause(700));
-                    say.add("ਖ਼ਬਰਨਾਮਾ ਸੁਣਨ ਲਈ ਧੰਨਵਾਦ। ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ।");
+                    say.add(shortDay ? Ui.L("ਹੁਣ ਤੱਕ ਦੀਆਂ ਨਵੀਆਂ ਖ਼ਬਰਾਂ ਇੰਨੀਆਂ ਹੀ ਸਨ। ਨਵੀਆਂ ਖ਼ਬਰਾਂ ਆਉਣ ਤੇ ਖ਼ਬਰਨਾਮਾ ਫਿਰ ਸੁਣੋ।")
+                            : Ui.L("ਇਹ ਸਨ ਅੱਜ ਦੀਆਂ ਖ਼ਬਰਾਂ। ਬਾਕੀ ਖ਼ਬਰਾਂ ਤੁਸੀਂ ਸੂਚੀ ਵਿੱਚ ਪੜ੍ਹ ਸਕਦੇ ਹੋ।"));
+                    if (greet) { // the goodbye and the tune: with the greeting, at most once every 4 hours
+                        say.add(Speech.pause(600));
+                        say.add(Ui.L("ਤੁਹਾਡਾ ਅੱਜ ਦਾ ਦਿਨ ਚੰਗਾ ਬੀਤੇ।"));
+                        say.add(Speech.pause(400));
+                        say.add(Speech.tune());
+                    }
                     return new Speaker.Item(null, say);
                 }
                 return null;
@@ -742,11 +780,15 @@ public class MainActivity extends Activity {
                 int m = minutes(plannedMs);
                 String len = m <= NUMBER_WORDS.length ? NUMBER_WORDS[m - 1] : String.valueOf(m);
                 List<String> say = new ArrayList<>();
-                say.add("ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ। ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ ਦੇ ਖ਼ਬਰਨਾਮੇ ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ।");
-                say.add(Speech.pause(300));
-                say.add(deep ? "ਇਹ ਵਿਸਥਾਰ ਵਾਲਾ ਖ਼ਬਰਨਾਮਾ ਲਗਭਗ " + len + " ਮਿੰਟ ਦਾ ਹੈ। ਹਰ ਖ਼ਬਰ ਦੀ ਪੂਰੀ ਤਸਵੀਰ।"
-                        : m <= 2 ? "ਇਹ ਛੋਟਾ ਜਿਹਾ ਖ਼ਬਰਨਾਮਾ ਲਗਭਗ " + len + " ਮਿੰਟ ਦਾ ਹੈ।"
-                        : "ਇਹ ਖ਼ਬਰਨਾਮਾ ਲਗਭਗ " + len + " ਮਿੰਟ ਦਾ ਹੈ।");
+                if (greet) { // the tune and the greeting: at most once every 4 hours, else straight to the news
+                    say.add(Speech.tune());
+                    say.add(Speech.pause(300));
+                    say.add(Ui.L("ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ। ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ ਦੇ ਖ਼ਬਰਨਾਮੇ ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ।"));
+                    say.add(Speech.pause(300));
+                }
+                say.add(deep ? Ui.L("ਇਹ ਵਿਸਥਾਰ ਵਾਲਾ ਖ਼ਬਰਨਾਮਾ ਲਗਭਗ ") + len + Ui.L(" ਮਿੰਟ ਦਾ ਹੈ। ਹਰ ਖ਼ਬਰ ਦੀ ਪੂਰੀ ਤਸਵੀਰ।")
+                        : m <= 2 ? Ui.L("ਇਹ ਛੋਟਾ ਜਿਹਾ ਖ਼ਬਰਨਾਮਾ ਲਗਭਗ ") + len + Ui.L(" ਮਿੰਟ ਦਾ ਹੈ।")
+                        : Ui.L("ਇਹ ਖ਼ਬਰਨਾਮਾ ਲਗਭਗ ") + len + Ui.L(" ਮਿੰਟ ਦਾ ਹੈ।"));
                 say.add(Speech.pause(800));
                 return new Speaker.Item(null, say);
             }
@@ -791,8 +833,17 @@ public class MainActivity extends Activity {
     }
 
     /** "am start … --ei play N" presses 🔊 on the N-th story of the open tab (for checking from a computer). */
+    /** A news notification was tapped: open its story. */
+    private void openFromAlert(Intent i) {
+        String id = i == null ? null : i.getStringExtra("openStory");
+        if (id == null) return;
+        i.removeExtra("openStory");
+        for (NewsItem n : repo.cached()) if (n.id.equals(id)) { open(n); return; }
+    }
+
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (i.hasExtra("openStory")) { openFromAlert(i); return; }
         if (!BuildConfig.DEBUG) return; // everything below is a hook for testing from a computer
         if (i.hasExtra("tab")) { // "--ei tab N" on a running app (testing)
             int t = Math.max(0, Math.min(TAB_NAMES.length - 1, i.getIntExtra("tab", DEFAULT_TAB)));
@@ -845,14 +896,14 @@ public class MainActivity extends Activity {
     /** Reading speed − / + : one step slower or faster for everything read aloud. */
     private void changeSpeed(int delta) {
         if (!speaker.stepRate(delta))
-            Toast.makeText(this, delta < 0 ? "ਆਵਾਜ਼ ਇਸ ਤੋਂ ਹੌਲੀ ਨਹੀਂ ਹੋ ਸਕਦੀ" : "ਆਵਾਜ਼ ਇਸ ਤੋਂ ਤੇਜ਼ ਨਹੀਂ ਹੋ ਸਕਦੀ", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, delta < 0 ? Ui.L("ਆਵਾਜ਼ ਇਸ ਤੋਂ ਹੌਲੀ ਨਹੀਂ ਹੋ ਸਕਦੀ") : Ui.L("ਆਵਾਜ਼ ਇਸ ਤੋਂ ਤੇਜ਼ ਨਹੀਂ ਹੋ ਸਕਦੀ"), Toast.LENGTH_SHORT).show();
         showSpeed();
     }
 
-    /** "ਰਫ਼ਤਾਰ" over the speed now ("0.9x"). */
+    /** Ui.L("ਰਫ਼ਤਾਰ") over the speed now ("0.9x"). */
     private void showSpeed() {
         String r = String.format(java.util.Locale.ROOT, "%.2f", speaker.rate()).replaceAll("0+$", "").replaceAll("\\.$", "");
-        ((TextView) findViewById(R.id.speedLabel)).setText("ਰਫ਼ਤਾਰ\n" + r + "x");
+        ((TextView) findViewById(R.id.speedLabel)).setText(Ui.L("ਰਫ਼ਤਾਰ\n") + r + "x");
     }
 
     /** Redraws the list (a new AI summary is ready, a setting changed). */
@@ -952,7 +1003,7 @@ public class MainActivity extends Activity {
             long t0 = SystemClock.uptimeMillis();
             buildPlan(today, score);
             if (!today.isEmpty()) {
-                rows.add(Ui.dayLabel(Ui.dayStart(System.currentTimeMillis())) + " · ਅਹਿਮੀਅਤ ਦੇ ਹਿਸਾਬ ਨਾਲ");
+                rows.add(Ui.dayLabel(Ui.dayStart(System.currentTimeMillis())) + Ui.L(" · ਅਹਿਮੀਅਤ ਦੇ ਹਿਸਾਬ ਨਾਲ"));
                 storyNo.add(0);
                 rows.add(BULLETIN_BUTTON); // hidden until the phone's Punjabi voice is ready
                 storyNo.add(0);
@@ -960,15 +1011,22 @@ public class MainActivity extends Activity {
                 storyNo.add(0);
                 rows.add(VIDEO_BUTTON); // hidden until Punjab Television's newest video is known
                 storyNo.add(0);
+                List<Headline> shownLines = new ArrayList<>();
                 for (Segment sg : plan) {
                     if (sg.items.isEmpty()) continue;
                     rows.add(sg.header);
                     storyNo.add(storyCount);
                     for (NewsItem n : sg.items) {
+                        if (!sg.spoken) { // other papers' versions of a story already listed: on that line
+                            Headline h = sameAs(shownLines, n);
+                            if (h != null) { h.more.add(n); continue; }
+                        }
                         int no = ++storyCount;
                         sg.numbers.add(no);
                         if (sg.spoken) bulletinNo.put(n.id, no);
-                        rows.add(new Headline(n, no));
+                        Headline hl = new Headline(n, no);
+                        shownLines.add(hl);
+                        rows.add(hl);
                         storyNo.add(no);
                     }
                 }
@@ -980,7 +1038,7 @@ public class MainActivity extends Activity {
         } else if (cat == IMPORTANT) {
             List<NewsItem> top = Importance.top(all);
             if (!top.isEmpty()) {
-                rows.add("ਅੱਜ ਦੀਆਂ " + top.size() + " ਸਭ ਤੋਂ ਅਹਿਮ ਖ਼ਬਰਾਂ");
+                rows.add(Ui.L("ਅੱਜ ਦੀਆਂ ") + top.size() + Ui.L(" ਸਭ ਤੋਂ ਅਹਿਮ ਖ਼ਬਰਾਂ"));
                 storyNo.add(0);
             }
             sinkRead(top);
@@ -1017,6 +1075,12 @@ public class MainActivity extends Activity {
             }
             if (!lekh) { rows.add(ARCHIVE_BUTTON); storyNo.add(storyCount); }
         }
+        if (Ui.en) { // English for what this tab shows, in the background
+            List<NewsItem> want = new ArrayList<>();
+            for (Object r : rows) want.addAll(storiesIn(r));
+            EnglishNews.onChange = () -> { if (!isFinishing()) adapter.notifyDataSetChanged(); };
+            EnglishNews.prepare(this, want);
+        }
         pairUp();
         boolean none = storyCount == 0;
         list.setVisibility(none ? View.GONE : View.VISIBLE);
@@ -1036,7 +1100,7 @@ public class MainActivity extends Activity {
         l.addAll(read);
     }
 
-    /** "📅 ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ" at the end of the lists: the archive of earlier days. */
+    /** Ui.L("📅 ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ") at the end of the lists: the archive of earlier days. */
     private View archiveButton(View v) {
         float d = getResources().getDisplayMetrics().density;
         TextView b;
@@ -1056,7 +1120,7 @@ public class MainActivity extends Activity {
         } else {
             b = v.findViewById(R.id.read);
         }
-        Ui.icons(b, "📅  ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ  ·  ਤਰੀਕ ਅਨੁਸਾਰ");
+        Ui.icons(b, Ui.L("📅  ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ  ·  ਤਰੀਕ ਅਨੁਸਾਰ"));
         b.setTextSize(15 * Math.min(scale, 1.3f));
         b.setOnClickListener(x -> openArchive());
         return v;
@@ -1070,7 +1134,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return false; }
     }
 
-    /** "📻 ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ ਦੀਆਂ ਖ਼ਬਰਾਂ · 10 ਨਵੰਬਰ, ਸ਼ਾਮ 6:20" — plays All India Radio's own Punjabi bulletin. */
+    /** Ui.L("📻 ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ ਦੀਆਂ ਖ਼ਬਰਾਂ · 10 ਨਵੰਬਰ, ਸ਼ਾਮ 6:20") — plays All India Radio's own Punjabi bulletin. */
     private View radioButton(View v) {
         v = playerRow(v, 0);
         TextView b = v.findViewById(R.id.play);
@@ -1078,9 +1142,9 @@ public class MainActivity extends Activity {
         v.setVisibility(label == null ? View.GONE : View.VISIBLE);
         b.setVisibility(label == null ? View.GONE : View.VISIBLE);
         boolean on = radio.isPlaying();
-        if (on) Ui.icons(b, (radio.isPaused() ? "⏸  ਆਕਾਸ਼ਵਾਣੀ · ਰੁਕਿਆ ਹੋਇਆ" : "⏹  ਆਕਾਸ਼ਵਾਣੀ ਬੰਦ ਕਰੋ") + "  ·  " + radio.progress());
-        else if (radio.isLoading()) Ui.icons(b, "📻  ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ · ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ…");
-        else Ui.icons(b, "📻  ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ ਦੀਆਂ ਖ਼ਬਰਾਂ ਸੁਣੋ\n" + label + (radio.heard() ? "  ·  ✓ ਸੁਣ ਲਈਆਂ" : ""));
+        if (on) Ui.icons(b, (radio.isPaused() ? Ui.L("⏸  ਆਕਾਸ਼ਵਾਣੀ · ਰੁਕਿਆ ਹੋਇਆ") : Ui.L("⏹  ਆਕਾਸ਼ਵਾਣੀ ਬੰਦ ਕਰੋ")) + "  ·  " + radio.progress());
+        else if (radio.isLoading()) Ui.icons(b, Ui.L("📻  ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ · ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ…"));
+        else Ui.icons(b, Ui.L("📻  ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ ਦੀਆਂ ਖ਼ਬਰਾਂ ਸੁਣੋ\n") + label + (radio.heard() ? Ui.L("  ·  ✓ ਸੁਣ ਲਈਆਂ") : ""));
         boolean solid = on && !radio.isPaused();
         b.setBackgroundResource(solid ? R.drawable.btn_listen : R.drawable.btn_outline);
         b.setTextColor(solid ? 0xFFFFFFFF : getColor(R.color.text));
@@ -1133,7 +1197,7 @@ public class MainActivity extends Activity {
             View c = row.getChildAt(i);
             if (c instanceof TextView && c.getId() != R.id.smaller && c.getId() != R.id.bigger && c.getId() != R.id.slowerAll
                     && c.getId() != R.id.fasterAll && c.getId() != R.id.tvButton) {
-                ((TextView) c).setTextSize(12); // the names "ਅੱਖਰ", "ਰਫ਼ਤਾਰ"
+                ((TextView) c).setTextSize(12); // the names Ui.L("ਅੱਖਰ"), Ui.L("ਰਫ਼ਤਾਰ")
                 ((ViewGroup.MarginLayoutParams) c.getLayoutParams()).setMarginEnd((int) (4 * d));
             }
         }
@@ -1203,7 +1267,7 @@ public class MainActivity extends Activity {
         }
         List<Debates.Show> air = Debates.onAir();
         if (!air.isEmpty()) {
-            rows.add("🔴 ਹੁਣ ਟੀਵੀ ਤੇ ਲਾਈਵ");
+            rows.add(Ui.L("🔴 ਹੁਣ ਟੀਵੀ ਤੇ ਲਾਈਵ"));
             storyNo.add(storyCount);
             for (Debates.Show s : air) { rows.add(new LiveShow(s)); storyNo.add(storyCount); }
         }
@@ -1211,7 +1275,7 @@ public class MainActivity extends Activity {
         storyNo.add(storyCount);
         List<Debates.Ep> eps = Debates.saved(this);
         if (eps.isEmpty()) {
-            rows.add(debatesLoading ? "ਬਹਿਸਾਂ ਲੱਭ ਰਹੇ ਹਾਂ…" : "ਬਹਿਸਾਂ ਨਹੀਂ ਮਿਲੀਆਂ। ਇੰਟਰਨੈੱਟ ਚੈੱਕ ਕਰਕੇ ਖਿੱਚ ਕੇ ਤਾਜ਼ਾ ਕਰੋ।");
+            rows.add(debatesLoading ? Ui.L("ਬਹਿਸਾਂ ਲੱਭ ਰਹੇ ਹਾਂ…") : Ui.L("ਬਹਿਸਾਂ ਨਹੀਂ ਮਿਲੀਆਂ। ਇੰਟਰਨੈੱਟ ਚੈੱਕ ਕਰਕੇ ਖਿੱਚ ਕੇ ਤਾਜ਼ਾ ਕਰੋ।"));
             storyNo.add(storyCount);
             return;
         }
@@ -1246,11 +1310,11 @@ public class MainActivity extends Activity {
         TextView h = v.findViewById(R.id.headline), s = v.findViewById(R.id.summary), m = v.findViewById(R.id.meta);
         h.setText(e.title);
         h.setTextSize(20 * scale);
-        s.setText(e.show.show + "  ·  " + e.show.hours());
+        s.setText(e.show.show + (e.length().isEmpty() ? "" : "  ·  " + e.length()) + "  ·  " + e.show.hours());
         s.setTextSize(16 * scale);
         s.setVisibility(View.VISIBLE);
         ((TextView) v.findViewById(R.id.badge)).setText(e.show.channel);
-        m.setText(Ui.ago(e.time) + "  ·  " + e.show.lang + (Likes.forYou(r.n) ? "  ·  ਤੁਹਾਡੀ ਪਸੰਦ" : ""));
+        m.setText(Ui.ago(e.time) + "  ·  " + e.show.lang + (Likes.forYou(r.n) ? Ui.L("  ·  ਤੁਹਾਡੀ ਪਸੰਦ") : ""));
         m.setTextSize(15 * scale);
         View box = v.findViewById(R.id.imageBox);
         box.setVisibility(View.VISIBLE);
@@ -1263,10 +1327,10 @@ public class MainActivity extends Activity {
         v.findViewById(R.id.card).setBackgroundResource(seen ? R.drawable.card_bg_read : R.drawable.card_bg);
         TextView mark = v.findViewById(R.id.readMark);
         mark.setVisibility(seen ? View.VISIBLE : View.GONE);
-        if (seen) Ui.icons(mark, "✓ ਵੇਖ ਲਈ");
+        if (seen) Ui.icons(mark, Ui.L("✓ ਵੇਖ ਲਈ"));
         v.findViewById(R.id.play).setVisibility(View.GONE);
         TextView read = v.findViewById(R.id.read);
-        Ui.icons(read, "▶ ਵੇਖੋ");
+        Ui.icons(read, Ui.L("▶ ਵੇਖੋ"));
         read.setOnClickListener(x -> openDebate(r));
         v.findViewById(R.id.card).setOnClickListener(x -> openDebate(r));
         thumbs(v, r.n, false);
@@ -1282,14 +1346,14 @@ public class MainActivity extends Activity {
                 .putExtra("label", r.e.show.channel + " · " + r.e.show.show));
     }
 
-    /** "+ ਆਪਣਾ ਚੈਨਲ ਜੋੜੋ": any YouTube channel's videos join the debates (and the 👍 / 👎 learning). */
+    /** Ui.L("+ ਆਪਣਾ ਚੈਨਲ ਜੋੜੋ"): any YouTube channel's videos join the debates (and the 👍 / 👎 learning). */
     private View addChannelRow(View v) {
         v = playerRow(v, 0);
         controls(v, null, null);
         TextView b = v.findViewById(R.id.play);
         b.setVisibility(View.VISIBLE);
         int n = Debates.mine(this).size();
-        b.setText("+  ਆਪਣਾ ਚੈਨਲ ਜੋੜੋ" + (n > 0 ? "  ·  ਤੁਹਾਡੇ " + n + " ਚੈਨਲ" : ""));
+        b.setText(Ui.L("+  ਆਪਣਾ ਚੈਨਲ ਜੋੜੋ") + (n > 0 ? Ui.L("  ·  ਤੁਹਾਡੇ ") + n + Ui.L(" ਚੈਨਲ") : ""));
         b.setBackgroundResource(R.drawable.btn_outline);
         b.setTextColor(getColor(R.color.accent));
         b.setTextSize(16 * Math.min(scale, 1.15f));
@@ -1304,58 +1368,58 @@ public class MainActivity extends Activity {
         int p = (int) (20 * d);
         box.setPadding(p, (int) (8 * d), p, 0);
         TextView help = new TextView(this);
-        help.setText("YouTube ਚੈਨਲ ਦਾ ਲਿੰਕ ਜਾਂ @ਨਾਂ ਲਿਖੋ (ਜਿਵੇਂ @PTCNews)। ਉਸ ਦੀਆਂ ਵੀਡੀਓ ਬਹਿਸਾਂ ਵਿੱਚ ਆਉਣਗੀਆਂ, "
-                + "ਅਤੇ 👍 / 👎 ਨਾਲ ਐਪ ਸਿੱਖੇਗੀ ਕਿ ਤੁਹਾਨੂੰ ਕੀ ਪਸੰਦ ਹੈ।");
+        help.setText(Ui.L("YouTube ਚੈਨਲ ਦਾ ਲਿੰਕ ਜਾਂ @ਨਾਂ ਲਿਖੋ (ਜਿਵੇਂ @PTCNews)। ਉਸ ਦੀਆਂ ਵੀਡੀਓ ਬਹਿਸਾਂ ਵਿੱਚ ਆਉਣਗੀਆਂ, ")
+                + Ui.L("ਅਤੇ 👍 / 👎 ਨਾਲ ਐਪ ਸਿੱਖੇਗੀ ਕਿ ਤੁਹਾਨੂੰ ਕੀ ਪਸੰਦ ਹੈ।"));
         help.setTextSize(16);
         help.setTextColor(getColor(R.color.text2));
         box.addView(help);
         android.widget.EditText in = new android.widget.EditText(this);
-        in.setHint("@ਚੈਨਲ ਜਾਂ youtube.com/…");
+        in.setHint(Ui.L("@ਚੈਨਲ ਜਾਂ youtube.com/…"));
         in.setSingleLine(true);
         box.addView(in);
         AlertDialog[] dlg = new AlertDialog[1];
         for (String[] ch : Debates.mine(this)) {
             TextView t = new TextView(this);
-            Ui.icons(t, "✕  " + ch[1] + "  (ਹਟਾਓ)");
+            Ui.icons(t, "✕  " + ch[1] + Ui.L("  (ਹਟਾਓ)"));
             t.setTextSize(17);
             t.setTextColor(getColor(R.color.text));
             t.setPadding(0, (int) (12 * d), 0, (int) (6 * d));
             t.setOnClickListener(x -> { Debates.removeMine(this, ch[0]); dlg[0].dismiss(); show(); });
             box.addView(t);
         }
-        dlg[0] = new AlertDialog.Builder(this).setTitle("ਆਪਣੇ ਚੈਨਲ").setView(box)
-                .setPositiveButton("ਜੋੜੋ", (di, w) -> {
+        dlg[0] = new AlertDialog.Builder(this).setTitle(Ui.L("ਆਪਣੇ ਚੈਨਲ")).setView(box)
+                .setPositiveButton(Ui.L("ਜੋੜੋ"), (di, w) -> {
                     String s = in.getText().toString();
                     if (s.trim().isEmpty()) return;
-                    Toast.makeText(this, "ਚੈਨਲ ਲੱਭ ਰਹੇ ਹਾਂ…", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, Ui.L("ਚੈਨਲ ਲੱਭ ਰਹੇ ਹਾਂ…"), Toast.LENGTH_SHORT).show();
                     new Thread(() -> {
                         String name = Debates.addMine(getApplicationContext(), s);
                         if (name != null) Debates.refresh(getApplicationContext());
                         main.post(() -> {
                             if (isFinishing()) return;
-                            Toast.makeText(this, name != null ? name + " ਜੋੜ ਦਿੱਤਾ।" : "ਇਹ ਚੈਨਲ ਨਹੀਂ ਮਿਲਿਆ। ਲਿੰਕ ਜਾਂ @ਨਾਂ ਚੈੱਕ ਕਰੋ।",
+                            Toast.makeText(this, name != null ? name + Ui.L(" ਜੋੜ ਦਿੱਤਾ।") : Ui.L("ਇਹ ਚੈਨਲ ਨਹੀਂ ਮਿਲਿਆ। ਲਿੰਕ ਜਾਂ @ਨਾਂ ਚੈੱਕ ਕਰੋ।"),
                                     Toast.LENGTH_LONG).show();
                             show();
                         });
                     }, "add-channel").start();
                 })
-                .setNegativeButton("ਬੰਦ ਕਰੋ", null).show();
+                .setNegativeButton(Ui.L("ਬੰਦ ਕਰੋ"), null).show();
     }
 
-    /** "🔴 Aaj Tak · Halla Bol · ਸ਼ਾਮ 6–7 ਵਜੇ": opens the channel's live stream. */
+    /** Ui.L("🔴 Aaj Tak · Halla Bol · ਸ਼ਾਮ 6–7 ਵਜੇ"): opens the channel's live stream. */
     private View liveRow(LiveShow l, View v) {
         v = playerRow(v, 0);
         controls(v, null, null);
         TextView b = v.findViewById(R.id.play);
         b.setVisibility(View.VISIBLE);
-        Ui.icons(b, "▶  " + l.s.channel + "  ·  " + l.s.show + "\n" + l.s.hours() + " · ਹੁਣ ਲਾਈਵ ਵੇਖੋ");
+        Ui.icons(b, "▶  " + l.s.channel + "  ·  " + l.s.show + "\n" + l.s.hours() + Ui.L(" · ਹੁਣ ਲਾਈਵ ਵੇਖੋ"));
         b.setBackgroundResource(R.drawable.btn_outline);
         b.setTextColor(getColor(R.color.text));
         b.setTextSize(16 * Math.min(scale, 1.15f));
         b.setOnClickListener(x -> {
             TvChannels.Ch ch = null;
             for (TvChannels.Ch c : TvChannels.current(this)) if (c.name.toLowerCase(java.util.Locale.ROOT).contains(l.s.live)) { ch = c; break; }
-            if (ch == null) { Toast.makeText(this, "ਇਸ ਚੈਨਲ ਦੀ ਲਾਈਵ ਧਾਰਾ ਹਾਲੇ ਨਹੀਂ ਮਿਲੀ। ਟੀਵੀ ਸੂਚੀ ਖੋਲ੍ਹ ਰਹੇ ਹਾਂ।", Toast.LENGTH_LONG).show(); openTv(); return; }
+            if (ch == null) { Toast.makeText(this, Ui.L("ਇਸ ਚੈਨਲ ਦੀ ਲਾਈਵ ਧਾਰਾ ਹਾਲੇ ਨਹੀਂ ਮਿਲੀ। ਟੀਵੀ ਸੂਚੀ ਖੋਲ੍ਹ ਰਹੇ ਹਾਂ।"), Toast.LENGTH_LONG).show(); openTv(); return; }
             if (playback.bulletin()) playback.pause(); else speaker.stop();
             radio.stop();
             startActivity(new Intent(this, TvPlayerActivity.class).putExtra("url", ch.url).putExtra("name", ch.shown()));
@@ -1368,7 +1432,7 @@ public class MainActivity extends Activity {
         if (PtvVideo.check(this)) main.post(() -> { if (!isFinishing()) adapter.notifyDataSetChanged(); });
     }
 
-    /** "📺 ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ · ਤਾਜ਼ਾ ਵੀਡੀਓ" + its heading. Opens the screen that says the heading and plays it. */
+    /** Ui.L("📺 ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ · ਤਾਜ਼ਾ ਵੀਡੀਓ") + its heading. Opens the screen that says the heading and plays it. */
     private View videoButton(View v) {
         v = playerRow(v, 0);
         controls(v, null, null);
@@ -1378,7 +1442,7 @@ public class MainActivity extends Activity {
         b.setVisibility(title == null ? View.GONE : View.VISIBLE);
         if (title == null) return v;
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
-        sb.append("📺  ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ · ਤਾਜ਼ਾ ਵੀਡੀਓ").append(PtvVideo.heard(this) ? "  ·  ✓ ਸੁਣ ਲਈ" : "").append("\n");
+        sb.append(Ui.L("📺  ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ · ਤਾਜ਼ਾ ਵੀਡੀਓ")).append(PtvVideo.heard(this) ? Ui.L("  ·  ✓ ਸੁਣ ਲਈ") : "").append("\n");
         int st = sb.length();
         sb.append(title);
         sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.NORMAL), st, sb.length(), 0);
@@ -1437,7 +1501,7 @@ public class MainActivity extends Activity {
         int last = Math.min(rows.size() - 1, first + Math.max(0, visible - 1));
         int left = storyCount - storyNo.get(Math.max(0, last));
         if (left > 0) {
-            counter.setText("ਬਾਕੀ " + left + (TAB_CATS[tab] == DEBATES ? (left == 1 ? " ਬਹਿਸ" : " ਬਹਿਸਾਂ") : left == 1 ? " ਖ਼ਬਰ" : " ਖ਼ਬਰਾਂ"));
+            counter.setText(Ui.L("ਬਾਕੀ ") + left + (TAB_CATS[tab] == DEBATES ? (left == 1 ? Ui.L(" ਬਹਿਸ") : Ui.L(" ਬਹਿਸਾਂ")) : left == 1 ? Ui.L(" ਖ਼ਬਰ") : Ui.L(" ਖ਼ਬਰਾਂ")));
             counter.setVisibility(View.VISIBLE);
         } else {
             counter.setVisibility(View.GONE);
@@ -1563,21 +1627,22 @@ public class MainActivity extends Activity {
             View box = v.findViewById(R.id.imageBox);
             ImageView img = v.findViewById(R.id.image);
 
-            h.setText(n.title);
+            h.setText(EnglishNews.title(n));
             h.setTextSize(22 * scale);
             s.setTextSize(18.5f * scale);
-            List<String> pts = repo.keyPoints(n);
-            if (pts != null) { s.setText(bullets(pts, s)); s.setVisibility(View.VISIBLE); }
+            List<String> pts = Ui.en ? null : repo.keyPoints(n); // (English mode: the summary)
+            if (Ui.en && EnglishNews.summary(n) != null && !EnglishNews.summary(n).isEmpty()) { s.setText(EnglishNews.summary(n)); s.setVisibility(View.VISIBLE); }
+            else if (pts != null) { s.setText(bullets(pts, s)); s.setVisibility(View.VISIBLE); }
             else if (n.summary != null && !n.summary.isEmpty()) { s.setText(n.summary); s.setVisibility(View.VISIBLE); }
             else if (!n.detailed) { s.setText(R.string.loading_full); s.setVisibility(View.VISIBLE); }
             else s.setVisibility(View.GONE);
 
             String kind = Importance.kindLabel(n);
             String meta = (kind != null ? kind + "  ·  " : "") + Ui.ago(n.time)
-                    + (Likes.forYou(n) ? "  ·  ਤੁਹਾਡੀ ਪਸੰਦ" : "");
-            if (n.english) meta += "\n" + getString(R.string.translated);
+                    + (Likes.forYou(n) ? Ui.L("  ·  ਤੁਹਾਡੀ ਪਸੰਦ") : "");
+            if (Ui.en != n.english) meta += "\n" + getString(R.string.translated);
             m.setTextSize(15 * scale);
-            badge.setText(n.source);
+            badge.setText(Ui.L(n.source));
 
             ViewGroup.LayoutParams lp = box.getLayoutParams();
             int want = (int) (getResources().getDisplayMetrics().density * (scale > 1.3f ? 140 : 170));

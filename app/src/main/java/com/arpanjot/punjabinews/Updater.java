@@ -92,7 +92,7 @@ final class Updater {
     private static boolean shownThisRun;
 
     /**
-     * Each time the app is opened: if a newer version is on GitHub, a popup offers it. "ਬਾਅਦ ਵਿੱਚ" hides it only
+     * Each time the app is opened: if a newer version is on GitHub, a popup offers it. Ui.L("ਬਾਅਦ ਵਿੱਚ") hides it only
      * until the app is opened again. GitHub is asked at most every half hour (the answer is remembered between).
      */
     static void checkDaily(Activity a) {
@@ -123,14 +123,14 @@ final class Updater {
 
     /** From ⚙: check now and say what was found. */
     static void checkNow(Activity a) {
-        Toast.makeText(a, "ਨਵਾਂ ਵਰਜ਼ਨ ਦੇਖ ਰਹੇ ਹਾਂ…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(a, Ui.L("ਨਵਾਂ ਵਰਜ਼ਨ ਦੇਖ ਰਹੇ ਹਾਂ…"), Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             Release r = latest();
             main.post(() -> {
                 if (a.isFinishing()) return;
-                if (r == null) Toast.makeText(a, "GitHub ਨਾਲ ਜੁੜ ਨਹੀਂ ਸਕੇ। ਇੰਟਰਨੈੱਟ ਚੈੱਕ ਕਰੋ।", Toast.LENGTH_LONG).show();
+                if (r == null) Toast.makeText(a, Ui.L("GitHub ਨਾਲ ਜੁੜ ਨਹੀਂ ਸਕੇ। ਇੰਟਰਨੈੱਟ ਚੈੱਕ ਕਰੋ।"), Toast.LENGTH_LONG).show();
                 else if (!newer(r.version, BuildConfig.VERSION_NAME))
-                    Toast.makeText(a, "ਤੁਹਾਡੇ ਕੋਲ ਸਭ ਤੋਂ ਨਵਾਂ ਵਰਜ਼ਨ (" + BuildConfig.VERSION_NAME + ") ਹੈ।", Toast.LENGTH_LONG).show();
+                    Toast.makeText(a, Ui.L("ਤੁਹਾਡੇ ਕੋਲ ਸਭ ਤੋਂ ਨਵਾਂ ਵਰਜ਼ਨ (") + BuildConfig.VERSION_NAME + Ui.L(") ਹੈ।"), Toast.LENGTH_LONG).show();
                 else offer(a, r);
             });
         }).start();
@@ -140,10 +140,10 @@ final class Updater {
         String notes = r.notes == null ? "" : r.notes.trim();
         if (notes.length() > 600) notes = notes.substring(0, 600) + "…";
         new AlertDialog.Builder(a)
-                .setTitle("ਨਵਾਂ ਵਰਜ਼ਨ " + r.version + " ਆਇਆ ਹੈ")
-                .setMessage((notes.isEmpty() ? "" : notes + "\n\n") + "ਆਕਾਰ: " + (r.size / 1_000_000) + " MB · ਹੁਣ: " + BuildConfig.VERSION_NAME)
-                .setPositiveButton("ਹੁਣੇ ਅੱਪਡੇਟ ਕਰੋ", (d, w) -> install(a, r))
-                .setNegativeButton("ਬਾਅਦ ਵਿੱਚ", null) // asked again next time the app opens
+                .setTitle(Ui.L("ਨਵਾਂ ਵਰਜ਼ਨ ") + r.version + Ui.L(" ਆਇਆ ਹੈ"))
+                .setMessage((notes.isEmpty() ? "" : notes + "\n\n") + Ui.L("ਆਕਾਰ: ") + (r.size / 1_000_000) + Ui.L(" MB · ਹੁਣ: ") + BuildConfig.VERSION_NAME)
+                .setPositiveButton(Ui.L("ਹੁਣੇ ਅੱਪਡੇਟ ਕਰੋ"), (d, w) -> install(a, r))
+                .setNegativeButton(Ui.L("ਬਾਅਦ ਵਿੱਚ"), null) // asked again next time the app opens
                 .show();
     }
 
@@ -151,7 +151,7 @@ final class Updater {
     static void install(Activity a, Release r) {
         if (!a.getPackageManager().canRequestPackageInstalls()) {
             // Android asks once: allow this app to install updates
-            Toast.makeText(a, "ਇਸ ਐਪ ਨੂੰ ਅੱਪਡੇਟ ਇੰਸਟਾਲ ਕਰਨ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ, ਫਿਰ ਵਾਪਸ ਆ ਕੇ ਦੁਬਾਰਾ ਦਬਾਓ।", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, Ui.L("ਇਸ ਐਪ ਨੂੰ ਅੱਪਡੇਟ ਇੰਸਟਾਲ ਕਰਨ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ, ਫਿਰ ਵਾਪਸ ਆ ਕੇ ਦੁਬਾਰਾ ਦਬਾਓ।"), Toast.LENGTH_LONG).show();
             try {
                 a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
             } catch (Exception ignored) { }
@@ -161,13 +161,13 @@ final class Updater {
         int p = (int) (24 * a.getResources().getDisplayMetrics().density);
         msg.setPadding(p, p, p, p);
         msg.setTextSize(18);
-        msg.setText("ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ… 0%");
-        AlertDialog dlg = new AlertDialog.Builder(a).setTitle("ਅੱਪਡੇਟ").setView(msg).setCancelable(false).show();
+        msg.setText(Ui.L("ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ… 0%"));
+        AlertDialog dlg = new AlertDialog.Builder(a).setTitle(Ui.L("ਅੱਪਡੇਟ")).setView(msg).setCancelable(false).show();
         new Thread(() -> {
             File apk = new File(a.getCacheDir(), "update.apk");
             try {
-                download(r.apkUrl, apk, r.size, pc -> main.post(() -> msg.setText("ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ… " + pc + "%")));
-                main.post(() -> msg.setText("ਇੰਸਟਾਲ ਕਰਨ ਲਈ ਤਿਆਰ…"));
+                download(r.apkUrl, apk, r.size, pc -> main.post(() -> msg.setText(Ui.L("ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ… ") + pc + "%")));
+                main.post(() -> msg.setText(Ui.L("ਇੰਸਟਾਲ ਕਰਨ ਲਈ ਤਿਆਰ…")));
                 PackageInstaller pi = a.getPackageManager().getPackageInstaller();
                 PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 sp.setAppPackageName(a.getPackageName());
@@ -188,7 +188,7 @@ final class Updater {
                 Ui.log("PNUpdate", "install failed: " + e);
                 main.post(() -> {
                     dlg.dismiss();
-                    Toast.makeText(a, "ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕਿਆ: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(a, Ui.L("ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕਿਆ: ") + e.getMessage(), Toast.LENGTH_LONG).show();
                 });
             }
         }).start();
@@ -223,7 +223,7 @@ final class Updater {
         } finally {
             c.disconnect();
         }
-        if (expected > 0 && to.length() != expected) throw new Exception("ਡਾਊਨਲੋਡ ਅਧੂਰਾ ਰਹਿ ਗਿਆ");
+        if (expected > 0 && to.length() != expected) throw new Exception(Ui.L("ਡਾਊਨਲੋਡ ਅਧੂਰਾ ਰਹਿ ਗਿਆ"));
     }
 
     /** Android's answer about the install: show its "Install?" screen, or say why it failed. */
@@ -235,7 +235,7 @@ final class Updater {
                 if (confirm != null) { confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(confirm); }
             } else if (status != PackageInstaller.STATUS_SUCCESS) {
                 String m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                Toast.makeText(c, "ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕਿਆ" + (m != null ? ": " + m : ""), Toast.LENGTH_LONG).show();
+                Toast.makeText(c, Ui.L("ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕਿਆ") + (m != null ? ": " + m : ""), Toast.LENGTH_LONG).show();
             }
         }
     }

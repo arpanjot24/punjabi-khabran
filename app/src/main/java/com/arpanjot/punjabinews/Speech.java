@@ -12,6 +12,9 @@ final class Speech {
     /** A pause of the given length, put between texts to speak (the speaker turns it into silence). */
     static String pause(int ms) { return "⟦pause:" + ms + "⟧"; }
 
+    /** The ਖ਼ਬਰਨਾਮਾ's signature tune. */
+    static String tune() { return "⟦tune⟧"; }
+
     /** Marks a text to be read a touch slower (headlines). */
     static String slow(String text) { return "⟦slow⟧" + text; }
 

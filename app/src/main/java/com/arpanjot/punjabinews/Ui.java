@@ -17,6 +17,65 @@ final class Ui {
     private static final String[] DAYS = {"ਐਤਵਾਰ", "ਸੋਮਵਾਰ", "ਮੰਗਲਵਾਰ", "ਬੁੱਧਵਾਰ", "ਵੀਰਵਾਰ",
             "ਸ਼ੁੱਕਰਵਾਰ", "ਸ਼ਨਿੱਚਰਵਾਰ"};
 
+    // ---------------------------------------------------------------- language (ਪੰਜਾਬੀ or English)
+
+    /** English mode: the app's own words and the news in English (⚙ → Language). */
+    static volatile boolean en;
+
+    /** Read once when the app starts (App); a change restarts the app. */
+    static void initLang(Context c) { en = "en".equals(prefs(c).getString("lang", "pa")); }
+
+    static boolean langChosen(Context c) { return prefs(c).contains("lang"); }
+
+    /** The app's own words: the Punjabi as written in the code, or its English in English mode. */
+    static String L(String pa) {
+        if (!en || pa == null) return pa;
+        String e = Lang.EN.get(pa);
+        if (e != null) return e;
+        if (pa.contains(" · ")) { // "ਦ ਹਿੰਦੂ · ਖੇਡਾਂ": part by part
+            StringBuilder b = new StringBuilder();
+            for (String part : pa.split(" · ", -1)) {
+                if (b.length() > 0) b.append(" · ");
+                String x = Lang.EN.get(part.trim());
+                b.append(x != null ? x : part);
+            }
+            return b.toString();
+        }
+        return pa;
+    }
+
+    /** The screen's own resources (layout texts) in the chosen language. */
+    static Context withLang(Context base) {
+        android.content.res.Configuration cfg = new android.content.res.Configuration(base.getResources().getConfiguration());
+        cfg.setLocale(en ? java.util.Locale.ENGLISH : new java.util.Locale("pa", "IN"));
+        return base.createConfigurationContext(cfg);
+    }
+
+    /** Saves the language and starts the app again in it. */
+    static void setLang(android.app.Activity a, boolean english) {
+        prefs(a).edit().putString("lang", english ? "en" : "pa").commit();
+        if (english == en) return;
+        android.content.Intent i = a.getPackageManager().getLaunchIntentForPackage(a.getPackageName());
+        if (i != null) {
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            a.startActivity(i);
+        }
+        Runtime.getRuntime().exit(0); // statics (tab names, the dictionary's choice) are read again
+    }
+
+    /** First start: ਪੰਜਾਬੀ or English? */
+    static void askLang(android.app.Activity a) {
+        if (langChosen(a)) return;
+        new android.app.AlertDialog.Builder(a)
+                .setTitle("ਭਾਸ਼ਾ ਚੁਣੋ · Choose language")
+                .setMessage("ਖ਼ਬਰਾਂ ਕਿਸ ਭਾਸ਼ਾ ਵਿੱਚ ਪੜ੍ਹਨੀਆਂ ਤੇ ਸੁਣਨੀਆਂ ਹਨ?\nWhich language would you like the news in?\n\n"
+                        + "(ਬਾਅਦ ਵਿੱਚ ⚙ ਤੋਂ ਬਦਲ ਸਕਦੇ ਹੋ · You can change it later in ⚙)")
+                .setCancelable(false)
+                .setPositiveButton("ਪੰਜਾਬੀ", (d, w) -> setLang(a, false))
+                .setNegativeButton("English", (d, w) -> setLang(a, true))
+                .show();
+    }
+
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("settings", Context.MODE_PRIVATE);
     }
@@ -32,7 +91,7 @@ final class Ui {
     static boolean stepScale(Context c, int delta) {
         int i = scaleIndex(c), j = Math.max(0, Math.min(SCALES.length - 1, i + delta));
         if (i == j) {
-            android.widget.Toast.makeText(c, delta < 0 ? "ਅੱਖਰ ਇਸ ਤੋਂ ਛੋਟੇ ਨਹੀਂ ਹੋ ਸਕਦੇ" : "ਅੱਖਰ ਇਸ ਤੋਂ ਵੱਡੇ ਨਹੀਂ ਹੋ ਸਕਦੇ",
+            android.widget.Toast.makeText(c, delta < 0 ? L("ਅੱਖਰ ਇਸ ਤੋਂ ਛੋਟੇ ਨਹੀਂ ਹੋ ਸਕਦੇ") : L("ਅੱਖਰ ਇਸ ਤੋਂ ਵੱਡੇ ਨਹੀਂ ਹੋ ਸਕਦੇ"),
                     android.widget.Toast.LENGTH_SHORT).show();
             return false;
         }
@@ -177,7 +236,7 @@ final class Ui {
     /** After 👍 / 👎: says what it does (nothing when a vote was taken back). */
     static void likedToast(Context c, int now) {
         if (now == 0) return;
-        android.widget.Toast.makeText(c, now > 0 ? "ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਹੁਣ ਉੱਪਰ ਆਉਣਗੀਆਂ।" : "ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਹੁਣ ਹੇਠਾਂ ਜਾਣਗੀਆਂ।",
+        android.widget.Toast.makeText(c, now > 0 ? L("ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਹੁਣ ਉੱਪਰ ਆਉਣਗੀਆਂ।") : L("ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਹੁਣ ਹੇਠਾਂ ਜਾਣਗੀਆਂ।"),
                 android.widget.Toast.LENGTH_SHORT).show();
     }
 
@@ -224,13 +283,13 @@ final class Ui {
         } catch (Exception e) { return false; }
     }
 
-    /** Explains how to switch the small window on, with a button to the app's settings; "ਬੰਦ ਕਰੋ" just closes the video. */
+    /** Explains how to switch the small window on, with a button to the app's settings; L("ਬੰਦ ਕਰੋ") just closes the video. */
     static void askPip(android.app.Activity a) {
         new android.app.AlertDialog.Builder(a)
-                .setTitle("ਛੋਟੀ ਖਿੜਕੀ ਬੰਦ ਹੈ")
-                .setMessage("ਖ਼ਬਰਾਂ ਪੜ੍ਹਦਿਆਂ ਵੀਡੀਓ ਕੋਨੇ ਵਿੱਚ ਛੋਟੀ ਖਿੜਕੀ ਵਿੱਚ ਚੱਲਦੀ ਰਹੇ, ਇਸ ਲਈ ਫ਼ੋਨ ਦੀ ਸੈਟਿੰਗ ਵਿੱਚ ਇਹ ਚਾਲੂ ਕਰੋ:\n\n"
-                        + "ਸੈਟਿੰਗ ਖੋਲ੍ਹੋ → \"Picture-in-picture\" (ਜਾਂ \"ਹੋਰ ਇਜਾਜ਼ਤਾਂ\" ਵਿੱਚ) → ਚਾਲੂ।")
-                .setPositiveButton("ਸੈਟਿੰਗ ਖੋਲ੍ਹੋ", (d, w) -> {
+                .setTitle(L("ਛੋਟੀ ਖਿੜਕੀ ਬੰਦ ਹੈ"))
+                .setMessage(L("ਖ਼ਬਰਾਂ ਪੜ੍ਹਦਿਆਂ ਵੀਡੀਓ ਕੋਨੇ ਵਿੱਚ ਛੋਟੀ ਖਿੜਕੀ ਵਿੱਚ ਚੱਲਦੀ ਰਹੇ, ਇਸ ਲਈ ਫ਼ੋਨ ਦੀ ਸੈਟਿੰਗ ਵਿੱਚ ਇਹ ਚਾਲੂ ਕਰੋ:\n\n")
+                        + L("ਸੈਟਿੰਗ ਖੋਲ੍ਹੋ → \"Picture-in-picture\" (ਜਾਂ \"ਹੋਰ ਇਜਾਜ਼ਤਾਂ\" ਵਿੱਚ) → ਚਾਲੂ।"))
+                .setPositiveButton(L("ਸੈਟਿੰਗ ਖੋਲ੍ਹੋ"), (d, w) -> {
                     try {
                         a.startActivity(new android.content.Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS")
                                 .setData(android.net.Uri.parse("package:" + a.getPackageName())));
@@ -239,24 +298,24 @@ final class Ui {
                                 android.net.Uri.parse("package:" + a.getPackageName())));
                     }
                 })
-                .setNegativeButton("ਵੀਡੀਓ ਬੰਦ ਕਰੋ", (d, w) -> a.finish())
+                .setNegativeButton(L("ਵੀਡੀਓ ਬੰਦ ਕਰੋ"), (d, w) -> a.finish())
                 .show();
     }
 
     /** Debug-only log line (silent in the release build). */
     static void log(String tag, String msg) { if (BuildConfig.DEBUG) android.util.Log.d(tag, msg); }
 
-    /** "2 ਘੰਟੇ ਪਹਿਲਾਂ", "10 ਨਵੰਬਰ" etc. */
+    /** L("2 ਘੰਟੇ ਪਹਿਲਾਂ"), L("10 ਨਵੰਬਰ") etc. */
     static String ago(long t) {
         long d = Math.max(0, System.currentTimeMillis() - t);
         long m = d / 60000;
-        if (m < 2) return "ਹੁਣੇ ਹੁਣੇ";
-        if (m < 60) return m + " ਮਿੰਟ ਪਹਿਲਾਂ";
+        if (m < 2) return L("ਹੁਣੇ ਹੁਣੇ");
+        if (m < 60) return m + L(" ਮਿੰਟ ਪਹਿਲਾਂ");
         long h = m / 60;
-        if (h < 24) return h == 1 ? "1 ਘੰਟਾ ਪਹਿਲਾਂ" : h + " ਘੰਟੇ ਪਹਿਲਾਂ";
+        if (h < 24) return h == 1 ? L("1 ਘੰਟਾ ਪਹਿਲਾਂ") : h + L(" ਘੰਟੇ ਪਹਿਲਾਂ");
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(t);
-        return c.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[c.get(Calendar.MONTH)];
+        return c.get(Calendar.DAY_OF_MONTH) + " " + L(MONTHS[c.get(Calendar.MONTH)]);
     }
 
     static long dayStart(long t) {
@@ -269,14 +328,14 @@ final class Ui {
         return c.getTimeInMillis();
     }
 
-    /** Heading for a day: "ਅੱਜ · ਮੰਗਲਵਾਰ, 10 ਨਵੰਬਰ". */
+    /** Heading for a day: L("ਅੱਜ · ਮੰਗਲਵਾਰ, 10 ਨਵੰਬਰ"). */
     static String dayLabel(long dayStart) {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(dayStart);
-        String date = DAYS[c.get(Calendar.DAY_OF_WEEK) - 1] + ", " + c.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[c.get(Calendar.MONTH)];
+        String date = L(DAYS[c.get(Calendar.DAY_OF_WEEK) - 1]) + ", " + c.get(Calendar.DAY_OF_MONTH) + " " + L(MONTHS[c.get(Calendar.MONTH)]);
         long today = dayStart(System.currentTimeMillis());
-        if (dayStart >= today) return "ਅੱਜ · " + date;
-        if (dayStart >= today - 86400000L - 3600000L) return "ਕੱਲ੍ਹ · " + date;
+        if (dayStart >= today) return L("ਅੱਜ · ") + date;
+        if (dayStart >= today - 86400000L - 3600000L) return L("ਕੱਲ੍ਹ · ") + date;
         return date;
     }
 }

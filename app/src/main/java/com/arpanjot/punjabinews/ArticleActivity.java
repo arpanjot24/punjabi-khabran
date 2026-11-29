@@ -18,7 +18,7 @@ import java.util.Locale;
 
 /** Full story in big text, with read-aloud (and its speed) when the phone has a Punjabi voice. */
 public class ArticleActivity extends Activity {
-    private static final Locale PUNJABI = new Locale("pa", "IN");
+    private static final Locale PUNJABI = (Ui.en ? new Locale("en", "IN") : new Locale("pa", "IN"));
     private static final float[] RATES = {0.6f, 0.75f, 0.9f, 1.0f, 1.15f, 1.3f, 1.5f, 1.75f};
     private static final int DEFAULT_RATE = 2;
 
@@ -41,6 +41,8 @@ public class ArticleActivity extends Activity {
     private android.widget.ScrollView scroll;
     private TextView followBtn;
     private Follow follow;
+
+    @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -68,7 +70,7 @@ public class ArticleActivity extends Activity {
         });
         ImageView img = findViewById(R.id.image);
 
-        headline.setText(item.title);
+        headline.setText(EnglishNews.title(item));
         String m = item.source + "  ·  " + Ui.ago(item.time);
         if (item.english) m += "\n" + getString(R.string.translated);
         meta.setText(m);
@@ -89,10 +91,10 @@ public class ArticleActivity extends Activity {
         findViewById(R.id.slower).setOnClickListener(v -> changeRate(-1));
         findViewById(R.id.faster).setOnClickListener(v -> changeRate(1));
         TextView voice = findViewById(R.id.voice);
-        Ui.icons(voice, "ਆਵਾਜ਼ " + (VoicePicker.choice(this) + 1) + " · ਬਦਲੋ");
+        Ui.icons(voice, Ui.L("ਆਵਾਜ਼ ") + (VoicePicker.choice(this) + 1) + Ui.L(" · ਬਦਲੋ"));
         voice.setOnClickListener(v -> {
             int no = VoicePicker.next(this);
-            Ui.icons(voice, "ਆਵਾਜ਼ " + no + " · ਬਦਲੋ");
+            Ui.icons(voice, Ui.L("ਆਵਾਜ਼ ") + no + Ui.L(" · ਬਦਲੋ"));
             if (tts == null) return;
             tts.prepare(getApplicationContext());
             tts.setRate(RATES[rateIndex()]);
@@ -109,7 +111,7 @@ public class ArticleActivity extends Activity {
 
         new Thread(() -> {
             NewsRepository repo = NewsRepository.get(this);
-            List<String> full = repo.body(item);
+            List<String> full = Ui.en ? EnglishNews.body(this, item) : repo.body(item); // English mode: in English
             // public version: only the key points are shown (and read aloud); the full story is on the paper's website
             List<String> kp = BuildConfig.SAFE ? repo.keyPoints(item) : null;
             final List<String> p = BuildConfig.SAFE ? (kp != null ? kp : new ArrayList<>()) : full;
@@ -128,11 +130,13 @@ public class ArticleActivity extends Activity {
                     paras = p;
                     body.setText(String.join("\n\n", p));
                     status.setVisibility(View.GONE);
+                    bodyReady = true;
+                    carryOn();
                 } else {
                     if (item.summary != null) body.setText(item.summary);
                     status.setText(item.summary == null || item.summary.isEmpty()
-                            ? "ਪੂਰੀ ਖ਼ਬਰ ਨਹੀਂ ਮਿਲੀ। ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।"
-                            : "ਇਹ ਖ਼ਬਰ ਦਾ ਛੋਟਾ ਰੂਪ ਹੈ। ਪੂਰੀ ਖ਼ਬਰ ਲਈ ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।");
+                            ? Ui.L("ਪੂਰੀ ਖ਼ਬਰ ਨਹੀਂ ਮਿਲੀ। ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।")
+                            : Ui.L("ਇਹ ਖ਼ਬਰ ਦਾ ਛੋਟਾ ਰੂਪ ਹੈ। ਪੂਰੀ ਖ਼ਬਰ ਲਈ ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।"));
                 }
             });
         }).start();
@@ -143,12 +147,12 @@ public class ArticleActivity extends Activity {
 
     // ---------------------------------------------------------------- summary on demand, likes
 
-    /** "ਸਾਰ" (the story's key sentences, shown at the top of the text) and 👍 / 👎. */
+    /** Ui.L("ਸਾਰ") (the story's key sentences, shown at the top of the text) and 👍 / 👎. */
     private void setUpAi() {
         findViewById(R.id.aiBox).setVisibility(View.VISIBLE);
         float ts = 17 * Math.min(Ui.scale(this), 1.15f);
         TextView plain = findViewById(R.id.plainButton);
-        plain.setText("ਸਾਰ ਦਿਖਾਓ");
+        plain.setText(Ui.L("ਸਾਰ ਦਿਖਾਓ"));
         plain.setTextSize(ts);
         plain.setOnClickListener(v -> makePlain());
         setUpLikes(ts);
@@ -160,12 +164,12 @@ public class ArticleActivity extends Activity {
         new Thread(() -> {
             NewsRepository repo = NewsRepository.get(this);
             repo.body(item); // makes sure the text is saved
-            List<String> pts = repo.keyPoints(item);
+            List<String> pts = Ui.en ? EnglishNews.lines(repo.keyPoints(item)) : repo.keyPoints(item);
             main.post(() -> {
                 if (isFinishing()) return;
                 plain.setEnabled(true);
-                if (pts != null) { showSummary("ਸਾਰ", pts); scrollToSummary(); }
-                else android.widget.Toast.makeText(this, "ਇਸ ਖ਼ਬਰ ਵਿੱਚ ਸਾਰ ਲਈ ਕਾਫ਼ੀ ਲਿਖਤ ਨਹੀਂ।", android.widget.Toast.LENGTH_LONG).show();
+                if (pts != null) { showSummary(Ui.L("ਸਾਰ"), pts); scrollToSummary(); }
+                else android.widget.Toast.makeText(this, Ui.L("ਇਸ ਖ਼ਬਰ ਵਿੱਚ ਸਾਰ ਲਈ ਕਾਫ਼ੀ ਲਿਖਤ ਨਹੀਂ।"), android.widget.Toast.LENGTH_LONG).show();
             });
         }).start();
     }
@@ -176,8 +180,8 @@ public class ArticleActivity extends Activity {
         dislike.setTextSize(ts);
         Runnable show = () -> {
             int v = Likes.vote(this, item.id);
-            Ui.icons(like, v > 0 ? "👍 ਪਸੰਦ ਹੈ" : "👍 ਪਸੰਦ");
-            Ui.icons(dislike, v < 0 ? "👎 ਨਾਪਸੰਦ ਹੈ" : "👎 ਨਾਪਸੰਦ");
+            Ui.icons(like, v > 0 ? Ui.L("👍 ਪਸੰਦ ਹੈ") : Ui.L("👍 ਪਸੰਦ"));
+            Ui.icons(dislike, v < 0 ? Ui.L("👎 ਨਾਪਸੰਦ ਹੈ") : Ui.L("👎 ਨਾਪਸੰਦ"));
             like.setTextColor(getColor(v > 0 ? R.color.accent : R.color.text));
             dislike.setTextColor(getColor(v < 0 ? R.color.accent : R.color.text));
         };
@@ -208,11 +212,11 @@ public class ArticleActivity extends Activity {
     /** Public version: say it is a summary, credit the paper, and make "read the full story on their website" the main button. */
     private void setUpSummaryOnly() {
         String paper = item.source.contains(" · ") ? item.source.substring(0, item.source.indexOf(" · ")) : item.source;
-        status.setText("ਇਹ ਖ਼ਬਰ ਦਾ ਛੋਟਾ ਸਾਰ ਹੈ। ਪੂਰੀ ਖ਼ਬਰ " + paper + " ਦੀ ਵੈੱਬਸਾਈਟ ਤੇ ਪੜ੍ਹੋ।"
-                + (item.english ? "\n(ਸਾਰ ਅੰਗਰੇਜ਼ੀ ਤੋਂ ਅਨੁਵਾਦ ਕੀਤਾ ਗਿਆ ਹੈ)" : ""));
+        status.setText(Ui.L("ਇਹ ਖ਼ਬਰ ਦਾ ਛੋਟਾ ਸਾਰ ਹੈ। ਪੂਰੀ ਖ਼ਬਰ ") + paper + Ui.L(" ਦੀ ਵੈੱਬਸਾਈਟ ਤੇ ਪੜ੍ਹੋ।")
+                + (item.english ? Ui.L("\n(ਸਾਰ ਅੰਗਰੇਜ਼ੀ ਤੋਂ ਅਨੁਵਾਦ ਕੀਤਾ ਗਿਆ ਹੈ)") : ""));
         status.setVisibility(View.VISIBLE);
         TextView open = findViewById(R.id.open);
-        open.setText("ਪੂਰੀ ਖ਼ਬਰ ਪੜ੍ਹੋ — " + paper + "  ›");
+        open.setText(Ui.L("ਪੂਰੀ ਖ਼ਬਰ ਪੜ੍ਹੋ — ") + paper + "  ›");
         open.setBackgroundResource(R.drawable.btn_listen);
         open.setTextColor(0xFFFFFFFF);
         Ui.face(open, android.graphics.Typeface.BOLD);
@@ -238,7 +242,7 @@ public class ArticleActivity extends Activity {
     private void showSpeed() {
         float r = RATES[rateIndex()];
         String num = String.format(Locale.ROOT, "%.2f", r).replaceAll("0+$", "").replaceAll("\\.$", "");
-        speed.setText("ਰਫ਼ਤਾਰ\n" + num + "x");
+        speed.setText(Ui.L("ਰਫ਼ਤਾਰ\n") + num + "x");
     }
 
     /** Slower / faster; takes effect at once, even in the middle of a story. */
@@ -278,6 +282,7 @@ public class ArticleActivity extends Activity {
                 @Override public void onError(String id) { if (chunkOf(id) >= 0) main.post(() -> setSpeaking(false)); }
             });
             ttsReady = true;
+            main.post(this::carryOn);
             audio.setVisibility(View.VISIBLE);
             findViewById(R.id.voice).setVisibility(View.VISIBLE);
             if (BuildConfig.DEBUG && MainActivity.autoplayArticle) { // testing from a computer: "--ei article N"
@@ -299,14 +304,27 @@ public class ArticleActivity extends Activity {
     private void speakSample() {
         if (!ttsReady) return;
         generation++;
-        tts.speak("ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ। ਇਹ ਆਵਾਜ਼ " + (VoicePicker.choice(this) + 1) + " ਹੈ।", Tts.FLUSH, "sample");
+        tts.speak(Ui.L("ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ। ਇਹ ਆਵਾਜ਼ ") + (VoicePicker.choice(this) + 1) + Ui.L(" ਹੈ।"), Tts.FLUSH, "sample");
     }
 
-    private void speak() {
+    private boolean bodyReady;
+
+    /** The card was being read when opened: carry on reading from the same sentence (once text and voice are ready). */
+    private void carryOn() {
+        String at = MainActivity.resumeAt;
+        if (at == null || !ttsReady || !bodyReady || isFinishing()) return;
+        MainActivity.resumeAt = null;
+        speak(at);
+    }
+
+    private void speak() { speak(null); }
+
+    /** Reads the story; with {@code from}, starting at the sentence most like it (the headline if none is). */
+    private void speak(String from) {
         if (!ttsReady) return;
         chunks.clear();
         List<String> parts = new ArrayList<>();
-        parts.add(Speech.spokenTitle(item.title));
+        parts.add(Ui.en ? EnglishNews.title(item) : Speech.spokenTitle(item.title));
         if (paras.isEmpty()) parts.add(item.summary); else parts.addAll(paras);
         int max = tts.maxInput();
         chStart.clear(); chEnd.clear(); chTitle.clear();
@@ -318,10 +336,11 @@ public class ArticleActivity extends Activity {
             // where this part is on the screen (part 0 is the headline)
             int at = -1;
             if (pi > 0) { at = shown.indexOf(c, searchFrom); if (at >= 0) searchFrom = at + c.length(); }
-            c = Speech.forSpeech(c); // English abbreviations and symbols said the Punjabi way
+            if (!Ui.en) c = Speech.forSpeech(c); // English abbreviations and symbols said the Punjabi way
             // one sentence per chunk: natural pauses, and little to repeat if the engine can't report words
-            String[] spoken = c.split("(?<=[।?!])\\s+");
-            String[] seen = at >= 0 ? parts.get(pi).split("(?<=[।?!])\\s+") : null;
+            String ends = Ui.en ? "(?<=[।?!.])\\s+" : "(?<=[।?!])\\s+";
+            String[] spoken = c.split(ends);
+            String[] seen = at >= 0 ? parts.get(pi).split(ends) : null;
             boolean exact = seen != null && seen.length == spoken.length; // same sentences on screen as spoken
             int cum = 0, dcum = 0;
             for (int k = 0; k < spoken.length; k++) {
@@ -346,7 +365,22 @@ public class ArticleActivity extends Activity {
                 }
             }
         }
-        speakFrom(0, 0);
+        speakFrom(from == null ? 0 : closest(from), 0);
+    }
+
+    /** The chunk most like the given sentence (shared words); the first after the headline if none is close. */
+    private int closest(String sentence) {
+        java.util.Set<String> want = new java.util.HashSet<>(java.util.Arrays.asList(sentence.split("[\\s,।.?!'\"]+")));
+        int best = -1;
+        double bestScore = 0;
+        for (int i = 1; i < chunks.size(); i++) {
+            String[] w = chunks.get(i).split("[\\s,।.?!'\"]+");
+            int same = 0;
+            for (String x : w) if (x.length() > 1 && want.contains(x)) same++;
+            double score = same / (double) Math.max(1, Math.min(w.length, want.size()));
+            if (score > bestScore) { bestScore = score; best = i; }
+        }
+        return bestScore >= 0.4 ? best : Math.min(1, chunks.size() - 1);
     }
 
     private void speakFrom(int from, int offset) {
@@ -375,7 +409,7 @@ public class ArticleActivity extends Activity {
     // ---------------------------------------------------------------- ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: yellow mark + the screen follows the voice
 
     private void showFollow() {
-        followBtn.setText(Follow.on(this) ? "✓  ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: ਚਾਲੂ" : "ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: ਬੰਦ");
+        followBtn.setText(Follow.on(this) ? Ui.L("✓  ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: ਚਾਲੂ") : Ui.L("ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: ਬੰਦ"));
         followBtn.setBackgroundResource(Follow.on(this) ? R.drawable.card_bg_read : R.drawable.btn_outline);
     }
 

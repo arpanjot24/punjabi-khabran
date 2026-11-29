@@ -10,7 +10,7 @@ import android.speech.tts.Voice;
 /**
  * Chooses the Punjabi voice. Google's speech engine has four Punjabi voices, each in an offline and an online
  * version; the online one usually sounds smoother, so it is used when the phone has internet. The person picks
- * which of the four voices they like ("ਆਵਾਜ਼ 1–4", saved), and the pitch is set a little lower for a calmer sound.
+ * which of the four voices they like (Ui.L("ਆਵਾਜ਼ 1–4"), saved), and the pitch is set a little lower for a calmer sound.
  */
 final class VoicePicker {
     private VoicePicker() {}

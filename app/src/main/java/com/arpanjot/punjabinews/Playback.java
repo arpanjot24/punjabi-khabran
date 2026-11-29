@@ -68,18 +68,18 @@ final class Playback {
         if (bulletin()) {
             String id = speaker.bulletinStory();
             String t = id == null ? null : titles.get(id);
-            return t != null ? t : "ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ ਦਾ ਖ਼ਬਰਨਾਮਾ";
+            return t != null ? t : Ui.L("ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ ਦਾ ਖ਼ਬਰਨਾਮਾ");
         }
         String l = radio.label();
-        return l == null ? "ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ" : l;
+        return l == null ? Ui.L("ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ") : l;
     }
 
-    /** "ਖ਼ਬਰਨਾਮਾ · ਖ਼ਬਰ 5 / 28" or "ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ". */
+    /** Ui.L("ਖ਼ਬਰਨਾਮਾ · ਖ਼ਬਰ 5 / 28") or Ui.L("ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ"). */
     String subtitle() {
-        if (!bulletin()) return "ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ";
+        if (!bulletin()) return Ui.L("ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ");
         String id = speaker.bulletinStory();
         Integer no = id == null ? null : numbers.get(id);
-        return "ਖ਼ਬਰਨਾਮਾ" + (no != null ? "  ·  ਖ਼ਬਰ " + no + " / " + numbers.size() : "");
+        return Ui.L("ਖ਼ਬਰਨਾਮਾ") + (no != null ? Ui.L("  ·  ਖ਼ਬਰ ") + no + " / " + numbers.size() : "");
     }
 
     // ---------------------------------------------------------------- controls (mini-player, notification, headphones)

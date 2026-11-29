@@ -75,6 +75,54 @@ final class Translator {
         return out;
     }
 
+    // ---------------------------------------------------------------- Punjabi → English (English mode)
+
+    private static final String URL_EN = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=pa&tl=en&dt=t";
+
+    /** Several Punjabi texts in English, one request for all (one each if the reply doesn't split cleanly). */
+    static List<String> toEnglish(List<String> texts) throws IOException {
+        StringBuilder joined = new StringBuilder();
+        for (String t : texts) {
+            if (joined.length() > 0) joined.append("\n");
+            joined.append(t == null ? "" : t.replace('\n', ' ').trim());
+        }
+        List<String> out = new ArrayList<>();
+        if (joined.length() <= CHUNK) {
+            String[] parts = englishChunk(joined.toString()).split("\n");
+            if (parts.length == texts.size()) {
+                for (int k = 0; k < parts.length; k++) out.add(texts.get(k) == null || texts.get(k).trim().isEmpty() ? "" : parts[k].trim());
+                return out;
+            }
+        }
+        for (String t : texts) out.add(t == null || t.trim().isEmpty() ? "" : englishChunk(t.length() > CHUNK ? t.substring(0, CHUNK) : t).trim());
+        return out;
+    }
+
+    private static synchronized String englishChunk(String s) throws IOException {
+        if (!available()) throw new IOException("translator asked us to wait");
+        long wait = lastCall + GAP_MS - System.currentTimeMillis();
+        if (wait > 0) try { Thread.sleep(wait); } catch (InterruptedException ignored) { }
+        lastCall = System.currentTimeMillis();
+        String json;
+        try {
+            json = Http.postForm(URL_EN, "q=" + URLEncoder.encode(s, StandardCharsets.UTF_8.name()), 400_000);
+        } catch (IOException e) {
+            if (String.valueOf(e.getMessage()).contains("429")) blockedUntil = System.currentTimeMillis() + COOL_DOWN_MS;
+            throw e;
+        }
+        try {
+            JSONArray segs = new JSONArray(json).getJSONArray(0);
+            StringBuilder sb = new StringBuilder();
+            for (int k = 0; k < segs.length(); k++) {
+                JSONArray seg = segs.optJSONArray(k);
+                if (seg != null && !seg.isNull(0)) sb.append(seg.optString(0));
+            }
+            return sb.toString();
+        } catch (org.json.JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
     // ---------------------------------------------------------------- backup: MyMemory (a separate public service)
 
     private static final String MYMEMORY = "https://api.mymemory.translated.net/get?langpair=en%7Cpa&q=";

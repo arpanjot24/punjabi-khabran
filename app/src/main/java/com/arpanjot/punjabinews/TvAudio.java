@@ -15,7 +15,7 @@ import android.os.PowerManager;
 
 /**
  * Keeps a live TV channel's sound going with the screen off or the app in the background: a notification
- * "📺 ਚੈਨਲ · ਆਵਾਜ਼ ਚੱਲ ਰਹੀ ਹੈ" with ⏹ ਬੰਦ ਕਰੋ; tapping it brings the picture back. The player itself stays in
+ * Ui.L("📺 ਚੈਨਲ · ਆਵਾਜ਼ ਚੱਲ ਰਹੀ ਹੈ") with ⏹ ਬੰਦ ਕਰੋ; tapping it brings the picture back. The player itself stays in
  * TvPlayerActivity; this only keeps the app awake and allowed to play.
  */
 public class TvAudio extends Service {
@@ -39,7 +39,7 @@ public class TvAudio extends Service {
             return START_NOT_STICKY;
         }
         String name = i == null ? null : i.getStringExtra("name");
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "ਟੀਵੀ ਦੀ ਆਵਾਜ਼", NotificationManager.IMPORTANCE_LOW);
+        NotificationChannel ch = new NotificationChannel(CHANNEL, Ui.L("ਟੀਵੀ ਦੀ ਆਵਾਜ਼"), NotificationManager.IMPORTANCE_LOW);
         ch.setShowBadge(false);
         getSystemService(NotificationManager.class).createNotificationChannel(ch);
         PendingIntent open = PendingIntent.getActivity(this, 0,
@@ -49,10 +49,10 @@ public class TvAudio extends Service {
                 PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_tv)
-                .setContentTitle("📺 " + (name == null ? "ਲਾਈਵ ਟੀਵੀ" : name))
-                .setContentText("ਆਵਾਜ਼ ਚੱਲ ਰਹੀ ਹੈ · ਤਸਵੀਰ ਲਈ ਦਬਾਓ")
+                .setContentTitle("📺 " + (name == null ? Ui.L("ਲਾਈਵ ਟੀਵੀ") : name))
+                .setContentText(Ui.L("ਆਵਾਜ਼ ਚੱਲ ਰਹੀ ਹੈ · ਤਸਵੀਰ ਲਈ ਦਬਾਓ"))
                 .setContentIntent(open)
-                .addAction(new Notification.Action.Builder(null, "⏹ ਬੰਦ ਕਰੋ", stop).build())
+                .addAction(new Notification.Action.Builder(null, Ui.L("⏹ ਬੰਦ ਕਰੋ"), stop).build())
                 .setOngoing(true)
                 .build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);

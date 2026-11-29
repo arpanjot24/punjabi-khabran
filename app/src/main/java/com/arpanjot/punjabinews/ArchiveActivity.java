@@ -24,7 +24,7 @@ import java.util.concurrent.Executors;
 /**
  * 📅 ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ — two simple steps, like a diary: first a list of dates (one big row per day, with how many
  * stories and that day's top headline), then that day's headlines, most important first. A tap opens the story.
- * "‹ ਪਿੱਛੇ" (or the phone's back button) goes back one step.
+ * Ui.L("‹ ਪਿੱਛੇ") (or the phone's back button) goes back one step.
  */
 public class ArchiveActivity extends Activity {
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -36,6 +36,8 @@ public class ArchiveActivity extends Activity {
     private TextView title, empty;
     private ListView list;
     private final Adapter adapter = new Adapter();
+
+    @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -52,7 +54,7 @@ public class ArchiveActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding((int) (10 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
         TextView back = new TextView(this);
-        back.setText("‹ ਪਿੱਛੇ");
+        back.setText(Ui.L("‹ ਪਿੱਛੇ"));
         back.setTextSize(19);
         back.setTextColor(getColor(R.color.text));
         Ui.face(back, android.graphics.Typeface.BOLD);
@@ -104,7 +106,7 @@ public class ArchiveActivity extends Activity {
     /** Step 1: the dates. */
     private void showDays() {
         open = null;
-        Ui.icons(title, "📅 ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ");
+        Ui.icons(title, Ui.L("📅 ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ"));
         bg.execute(() -> {
             List<Archive.Day> days = Archive.days(this);
             Map<Archive.Day, String> tops = new HashMap<>();
@@ -117,9 +119,9 @@ public class ArchiveActivity extends Activity {
                 rows.clear();
                 topOf.clear();
                 topOf.putAll(tops);
-                if (!days.isEmpty()) rows.add("ਤਰੀਕ ਚੁਣੋ · ਪਿਛਲੇ " + Archive.DAYS + " ਦਿਨਾਂ ਤੱਕ ਦੀਆਂ ਖ਼ਬਰਾਂ ਸਾਂਭੀਆਂ ਰਹਿੰਦੀਆਂ ਹਨ");
+                if (!days.isEmpty()) rows.add(Ui.L("ਤਰੀਕ ਚੁਣੋ · ਪਿਛਲੇ ") + Archive.DAYS + Ui.L(" ਦਿਨਾਂ ਤੱਕ ਦੀਆਂ ਖ਼ਬਰਾਂ ਸਾਂਭੀਆਂ ਰਹਿੰਦੀਆਂ ਹਨ"));
                 rows.addAll(days);
-                refreshList("ਅਜੇ ਕੋਈ ਪੁਰਾਣੀ ਖ਼ਬਰ ਸਾਂਭੀ ਨਹੀਂ ਗਈ।\nਐਪ ਹਰ ਦਿਨ ਦੀਆਂ ਖ਼ਬਰਾਂ ਆਪੇ ਸਾਂਭਦੀ ਜਾਵੇਗੀ।");
+                refreshList(Ui.L("ਅਜੇ ਕੋਈ ਪੁਰਾਣੀ ਖ਼ਬਰ ਸਾਂਭੀ ਨਹੀਂ ਗਈ।\nਐਪ ਹਰ ਦਿਨ ਦੀਆਂ ਖ਼ਬਰਾਂ ਆਪੇ ਸਾਂਭਦੀ ਜਾਵੇਗੀ।"));
                 list.setSelection(0);
             });
         });
@@ -135,13 +137,13 @@ public class ArchiveActivity extends Activity {
                 if (isFinishing() || open != day) return;
                 rows.clear();
                 List<NewsItem> lekh = new ArrayList<>();
-                rows.add("ਅਹਿਮੀਅਤ ਦੇ ਹਿਸਾਬ ਨਾਲ");
+                rows.add(Ui.L("ਅਹਿਮੀਅਤ ਦੇ ਹਿਸਾਬ ਨਾਲ"));
                 for (NewsItem n : l) {
                     if ((n.cats & NewsRepository.CAT_LEKH) != 0) lekh.add(n);
                     else rows.add(n);
                 }
-                if (!lekh.isEmpty()) { rows.add("ਲੇਖ ਅਤੇ ਸੰਪਾਦਕੀ"); rows.addAll(lekh); }
-                refreshList("ਇਸ ਦਿਨ ਦੀ ਕੋਈ ਖ਼ਬਰ ਨਹੀਂ ਮਿਲੀ।");
+                if (!lekh.isEmpty()) { rows.add(Ui.L("ਲੇਖ ਅਤੇ ਸੰਪਾਦਕੀ")); rows.addAll(lekh); }
+                refreshList(Ui.L("ਇਸ ਦਿਨ ਦੀ ਕੋਈ ਖ਼ਬਰ ਨਹੀਂ ਮਿਲੀ।"));
                 list.setSelection(0);
             });
         });
@@ -194,14 +196,14 @@ public class ArchiveActivity extends Activity {
             dot.setTextSize(17 * scale);
             Ui.face(dot, android.graphics.Typeface.BOLD);
             if (row instanceof Archive.Day) {
-                // a date: "ਸੋਮਵਾਰ, 9 ਨਵੰਬਰ" big, then "214 ਖ਼ਬਰਾਂ · top headline"
+                // a date: Ui.L("ਸੋਮਵਾਰ, 9 ਨਵੰਬਰ") big, then Ui.L("214 ਖ਼ਬਰਾਂ · top headline")
                 Archive.Day day = (Archive.Day) row;
                 Ui.icons(dot, "📅");
                 t.setText(Ui.dayLabel(day.start));
                 t.setTextSize(22 * scale);
                 Ui.face(t, android.graphics.Typeface.BOLD);
                 String top = topOf.get(day);
-                m.setText(day.count + " ਖ਼ਬਰਾਂ" + (top != null ? "  ·  " + top : ""));
+                m.setText(day.count + Ui.L(" ਖ਼ਬਰਾਂ") + (top != null ? "  ·  " + top : ""));
                 m.setMaxLines(2);
                 m.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 m.setTextSize(15 * scale);
@@ -214,7 +216,7 @@ public class ArchiveActivity extends Activity {
             for (int k = 0; k <= i; k++) if (rows.get(k) instanceof NewsItem) no++;
             dot.setText(no + ".");
             dot.setTextColor(read ? 0xFF2E7D32 : getColor(R.color.accent));
-            t.setText(n.title);
+            t.setText(EnglishNews.title(n));
             t.setTextSize(19 * scale);
             Ui.face(t, read ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
             String meta = n.source + "  ·  " + timeOf(n.time);
@@ -227,12 +229,12 @@ public class ArchiveActivity extends Activity {
         }
     }
 
-    /** "ਸਵੇਰੇ 9:30" style time of day. */
+    /** Ui.L("ਸਵੇਰੇ 9:30") style time of day. */
     private static String timeOf(long t) {
         java.util.Calendar c = java.util.Calendar.getInstance();
         c.setTimeInMillis(t);
         int h = c.get(java.util.Calendar.HOUR_OF_DAY), min = c.get(java.util.Calendar.MINUTE);
-        String part = h < 4 ? "ਰਾਤ" : h < 12 ? "ਸਵੇਰੇ" : h < 17 ? "ਦੁਪਹਿਰ" : h < 20 ? "ਸ਼ਾਮ" : "ਰਾਤ";
+        String part = h < 4 ? Ui.L("ਰਾਤ") : h < 12 ? Ui.L("ਸਵੇਰੇ") : h < 17 ? Ui.L("ਦੁਪਹਿਰ") : h < 20 ? Ui.L("ਸ਼ਾਮ") : Ui.L("ਰਾਤ");
         int h12 = h % 12 == 0 ? 12 : h % 12;
         return part + " " + h12 + ":" + (min < 10 ? "0" : "") + min;
     }

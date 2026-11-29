@@ -25,6 +25,8 @@ public class TvActivity extends Activity {
     private TextView status;
     private boolean alive = true;
 
+    @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.orient(this);
@@ -39,7 +41,7 @@ public class TvActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding((int) (10 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
         TextView back = new TextView(this);
-        back.setText("‹ ਪਿੱਛੇ");
+        back.setText(Ui.L("‹ ਪਿੱਛੇ"));
         back.setTextSize(18);
         back.setTextColor(getColor(R.color.text));
         Ui.face(back, Typeface.BOLD);
@@ -48,7 +50,7 @@ public class TvActivity extends Activity {
         back.setOnClickListener(v -> finish());
         bar.addView(back);
         TextView name = new TextView(this);
-        Ui.icons(name, "📺 ਲਾਈਵ ਟੀਵੀ");
+        Ui.icons(name, Ui.L("📺 ਲਾਈਵ ਟੀਵੀ"));
         name.setTextSize(21);
         name.setTextColor(getColor(R.color.text));
         Ui.face(name, Typeface.BOLD);
@@ -74,12 +76,12 @@ public class TvActivity extends Activity {
 
         render();
         if (TvChannels.due(this)) {
-            status.setText("ਚੈਨਲ ਚੈੱਕ ਹੋ ਰਹੇ ਹਨ…");
+            status.setText(Ui.L("ਚੈਨਲ ਚੈੱਕ ਹੋ ਰਹੇ ਹਨ…"));
             new Thread(() -> {
                 final boolean changed = TvChannels.refresh(getApplicationContext());
                 runOnUiThread(() -> {
                     if (!alive) return;
-                    status.setText(changed ? "ਚੈਨਲਾਂ ਦੀ ਸੂਚੀ ਤਾਜ਼ਾ ਹੋ ਗਈ" : "");
+                    status.setText(changed ? Ui.L("ਚੈਨਲਾਂ ਦੀ ਸੂਚੀ ਤਾਜ਼ਾ ਹੋ ਗਈ") : "");
                     if (changed) render();
                 });
             }).start();
@@ -99,7 +101,7 @@ public class TvActivity extends Activity {
                 if (!header) {
                     header = true;
                     TextView h = new TextView(this);
-                    h.setText(grp.equals(TvChannels.NEWS) ? "ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ ਦੇ ਚੈਨਲ" : grp.equals(TvChannels.HINDI) ? "ਹਿੰਦੀ ਖ਼ਬਰਾਂ ਦੇ ਚੈਨਲ" : "ਗੁਰਬਾਣੀ ਕੀਰਤਨ");
+                    h.setText(grp.equals(TvChannels.NEWS) ? Ui.L("ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ ਦੇ ਚੈਨਲ") : grp.equals(TvChannels.HINDI) ? Ui.L("ਹਿੰਦੀ ਖ਼ਬਰਾਂ ਦੇ ਚੈਨਲ") : Ui.L("ਗੁਰਬਾਣੀ ਕੀਰਤਨ"));
                     h.setTextSize(16 * scale);
                     h.setTextColor(getColor(R.color.accent));
                     Ui.face(h, Typeface.BOLD);

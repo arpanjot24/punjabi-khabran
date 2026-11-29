@@ -26,8 +26,8 @@ final class Radio {
     private static final Pattern ENTRY = Pattern.compile(
             "href=\"(https?://[^\"]+\\.mp3)\".*?<h3 class=\"title\">(.*?)</h4>\\s*<p>(.*?)</p>", Pattern.DOTALL);
     private static final String[] MONTHS_EN = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    private static final String[] MONTHS = {"ਜਨਵਰੀ", "ਫ਼ਰਵਰੀ", "ਮਾਰਚ", "ਅਪ੍ਰੈਲ", "ਮਈ", "ਜੂਨ",
-            "ਜੁਲਾਈ", "ਅਗਸਤ", "ਸਤੰਬਰ", "ਅਕਤੂਬਰ", "ਨਵੰਬਰ", "ਦਸੰਬਰ"};
+    private static final String[] MONTHS = {Ui.L("ਜਨਵਰੀ"), Ui.L("ਫ਼ਰਵਰੀ"), Ui.L("ਮਾਰਚ"), Ui.L("ਅਪ੍ਰੈਲ"), Ui.L("ਮਈ"), Ui.L("ਜੂਨ"),
+            Ui.L("ਜੁਲਾਈ"), Ui.L("ਅਗਸਤ"), Ui.L("ਸਤੰਬਰ"), Ui.L("ਅਕਤੂਬਰ"), Ui.L("ਨਵੰਬਰ"), Ui.L("ਦਸੰਬਰ")};
 
     private final Context ctx;
     private final Runnable onChange;
@@ -40,7 +40,7 @@ final class Radio {
 
     private SharedPreferences prefs() { return ctx.getSharedPreferences("radio", Context.MODE_PRIVATE); }
 
-    /** "10 ਨਵੰਬਰ, ਸ਼ਾਮ 6:20" for the newest bulletin found, or null before the first look. */
+    /** Ui.L("10 ਨਵੰਬਰ, ਸ਼ਾਮ 6:20") for the newest bulletin found, or null before the first look. */
     String label() {
         String date = prefs().getString("date", null), time = prefs().getString("time", null);
         if (date == null || time == null) return null;
@@ -50,7 +50,7 @@ final class Radio {
         String clock = time;
         if (time.matches("\\d{3,4}")) {
             int h = Integer.parseInt(time) / 100, m = Integer.parseInt(time) % 100;
-            String part = h < 12 ? "ਸਵੇਰੇ" : h < 17 ? "ਦੁਪਹਿਰ" : h < 20 ? "ਸ਼ਾਮ" : "ਰਾਤ";
+            String part = h < 12 ? Ui.L("ਸਵੇਰੇ") : h < 17 ? Ui.L("ਦੁਪਹਿਰ") : h < 20 ? Ui.L("ਸ਼ਾਮ") : Ui.L("ਰਾਤ");
             clock = part + " " + (h % 12 == 0 ? 12 : h % 12) + ":" + (m < 10 ? "0" : "") + m;
         }
         return day + ", " + clock;
@@ -147,7 +147,7 @@ final class Radio {
                 Ui.log("PNRadio", "play failed: " + e);
                 main.post(() -> {
                     loading = false;
-                    android.widget.Toast.makeText(ctx, "ਆਕਾਸ਼ਵਾਣੀ ਦਾ ਖ਼ਬਰਨਾਮਾ ਨਹੀਂ ਮਿਲਿਆ। ਇੰਟਰਨੈੱਟ ਚੈੱਕ ਕਰੋ।",
+                    android.widget.Toast.makeText(ctx, Ui.L("ਆਕਾਸ਼ਵਾਣੀ ਦਾ ਖ਼ਬਰਨਾਮਾ ਨਹੀਂ ਮਿਲਿਆ। ਇੰਟਰਨੈੱਟ ਚੈੱਕ ਕਰੋ।"),
                             android.widget.Toast.LENGTH_LONG).show();
                     onChange.run();
                 });

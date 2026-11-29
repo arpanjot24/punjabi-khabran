@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ</string>
+    <string name="smaller">A−</string>
+    <string name="bigger">A+</string>
+    <string name="back">‹ Back</string>
+    <string name="listen">🔊  Listen</string>
+    <string name="stop">⏹  Stop listening</string>
+    <string name="slower">− Slower</string>
+    <string name="faster">Faster +</string>
+    <string name="loading">Getting the news…</string>
+    <string name="loading_full">Getting the full story…</string>
+    <string name="no_internet">No internet. Showing earlier news.</string>
+    <string name="empty">No news yet. Turn on the internet and pull the screen down.</string>
+    <string name="pull">Pull down for the latest news</string>
+    <string name="release">Let go now</string>
+    <string name="about">News from: BBC Punjabi, Punjabi Tribune, News18 Punjab, Jagbani, PTC News, TV9 Punjabi, Chardikla, Pro Punjab TV, Global Punjab TV, The Hindu, The Indian Express, Hindustan Times, BBC, DW, Al Jazeera\n\nThat\'s all the news · Developed by Arpanjot\nContact: arpanjot24@gmail.com</string>
+    <string name="refreshing">Getting the latest news…</string>
+    <string name="updated">News updated</string>
+    <string name="read_full">Full story ›</string>
+    <string name="hint_first">↑ Next  ·  ↓ Refresh</string>
+    <string name="hint">↑ Next story</string>
+    <string name="hint_last">That\'s all the news · Developed by Arpanjot</string>
+    <string name="read_mark">✓ Read</string>
+    <string name="translated">Translated from Punjabi</string>
+    <string name="open_site">See the full story on the website</string>
+</resources>

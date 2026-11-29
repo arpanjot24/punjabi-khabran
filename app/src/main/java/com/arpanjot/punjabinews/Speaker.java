@@ -65,6 +65,8 @@ final class Speaker {
                 // bulletin phrase ids: "b<reading>_<story>_<phrase>", with "e" added to a story's last phrase
                 @Override public void onStart(String id) {
                     if (isBulletin(id)) main.post(() -> phraseStarted(id));
+                    String cp = "c" + generation + "_";
+                    if (id.startsWith(cp)) try { cardPart = Integer.parseInt(id.substring(cp.length())); } catch (Exception ignored) { }
                 }
                 @Override public void onDone(String id) {
                     if (id.equals("c" + generation + "_" + last)) { lastDone = true; finished(id); }
@@ -167,9 +169,10 @@ final class Speaker {
         List<String> out = new ArrayList<>();
         for (String t : texts) {
             if (t == null || t.isEmpty()) continue;
-            if (t.startsWith(PAUSE)) { out.add(t); continue; }
+            if (t.startsWith(PAUSE) || t.equals("⟦tune⟧")) { out.add(t); continue; }
             boolean slow = t.startsWith(SLOW);
-            String body = Speech.forSpeech(slow ? t.substring(SLOW.length()) : t);
+            String raw = slow ? t.substring(SLOW.length()) : t;
+            String body = Ui.en ? raw : Speech.forSpeech(raw); // (English mode: said as written)
             for (String p : phrases(body)) if (!p.isEmpty()) out.add(slow ? SLOW + p : p);
         }
         return out;
@@ -177,7 +180,9 @@ final class Speaker {
 
     /** Says one phrase (headlines a touch slower) or holds a silence. */
     private void say(String unit, int mode, String id) {
-        if (unit.startsWith(PAUSE)) {
+        if (unit.equals("⟦tune⟧")) {
+            tts.tune(ctx, mode, id);
+        } else if (unit.startsWith(PAUSE)) {
             int ms;
             try { ms = Integer.parseInt(unit.substring(PAUSE.length(), unit.length() - 1)); } catch (Exception e) { ms = 500; }
             tts.silence(ms, mode, id);
@@ -196,12 +201,24 @@ final class Speaker {
         applyRate();
     }
 
+    private volatile List<String> cardParts;
+    private volatile int cardPart;
+
+    /** What is being said of a card now (to carry on from there on the story screen); null if not this card. */
+    String cardNow(String id) {
+        List<String> p = cardParts;
+        if (p == null || !id.equals(speakingId) || cardPart < 0 || cardPart >= p.size()) return null;
+        return p.get(cardPart);
+    }
+
     /** Reads a card's headline/summary points. */
     void speak(String id, List<String> points) {
         if (!ready || tts == null) return;
         prepareVoice();
         List<String> parts = units(points);
         if (parts.isEmpty()) return;
+        cardParts = parts;
+        cardPart = 0;
         generation++;
         last = parts.size() - 1;
         lastDone = false;

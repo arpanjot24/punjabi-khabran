@@ -7,7 +7,7 @@ import android.os.SystemClock;
 import android.view.MotionEvent;
 
 /**
- * "ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ": while the voice reads, the screen follows it. Touching the screen hands the scrolling back
+ * Ui.L("ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ"): while the voice reads, the screen follows it. Touching the screen hands the scrolling back
  * to the reader at once; the screen starts following again 7 seconds after the finger is lifted, jumping
  * straight to the place being read. The whole thing can be switched off (⚙ settings, or the button on a story).
  */

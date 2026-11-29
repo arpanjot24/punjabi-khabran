@@ -25,13 +25,13 @@ import java.util.regex.Pattern;
  * 🗣 ਬਹਿਸਾਂ: the TV channels' daily prime-time debates. Channels put each evening's debate on YouTube (in parts),
  * in one playlist per show; the app reads those playlists' small public feeds every two hours and keeps a week.
  * A few Punjabi channels keep no debate playlist: their own channel feed is read and debate-like titles kept.
- * Each show has its usual time on air (worked out from when the parts appear), so the list can say "ਹੁਣ ਲਾਈਵ"
+ * Each show has its usual time on air (worked out from when the parts appear), so the list can say Ui.L("ਹੁਣ ਲਾਈਵ")
  * and open the channel's live stream. Family version only.
  */
 final class Debates {
     private Debates() {}
 
-    static final String HINDI = "ਹਿੰਦੀ", PUNJABI = "ਪੰਜਾਬੀ";
+    static final String HINDI = Ui.L("ਹਿੰਦੀ"), PUNJABI = Ui.L("ਪੰਜਾਬੀ");
 
     /** A debate show: channel, show, its YouTube feed, its usual hours on air (India time), language. */
     static final class Show {
@@ -40,8 +40,8 @@ final class Debates {
             this.channel = channel; this.show = show; this.feed = feed; this.from = from; this.to = to;
             this.lang = lang; this.live = live; this.filter = filter;
         }
-        /** "ਸ਼ਾਮ 7–8 ਵਜੇ" ("ਤੁਹਾਡਾ ਚੈਨਲ" for one you added: no fixed time). */
-        String hours() { return from < 0 ? "ਤੁਹਾਡਾ ਚੈਨਲ" : part(from) + " " + h12(from) + "–" + h12(to) + " ਵਜੇ"; }
+        /** Ui.L("ਸ਼ਾਮ 7–8 ਵਜੇ") (Ui.L("ਤੁਹਾਡਾ ਚੈਨਲ") for one you added: no fixed time). */
+        String hours() { return from < 0 ? Ui.L("ਤੁਹਾਡਾ ਚੈਨਲ") : part(from) + " " + h12(from) + "–" + h12(to) + Ui.L(" ਵਜੇ"); }
         boolean onAirNow() {
             if (from < 0) return false;
             Calendar c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"));
@@ -50,31 +50,41 @@ final class Debates {
         }
     }
 
-    private static String part(int h) { return h < 12 ? "ਸਵੇਰੇ" : h < 16 ? "ਦੁਪਹਿਰ" : h < 20 ? "ਸ਼ਾਮ" : "ਰਾਤ"; }
+    private static String part(int h) { return h < 12 ? Ui.L("ਸਵੇਰੇ") : h < 16 ? Ui.L("ਦੁਪਹਿਰ") : h < 20 ? Ui.L("ਸ਼ਾਮ") : Ui.L("ਰਾਤ"); }
     private static int h12(int h) { int x = h % 12; return x == 0 ? 12 : x; }
 
     private static final String PL = "https://www.youtube.com/feeds/videos.xml?playlist_id=";
     private static final String CH = "https://www.youtube.com/feeds/videos.xml?channel_id=";
 
-    /** live: the name the TV list uses for the channel (its live stream). */
+    /**
+     * The shows. Each evening's debate is found as a full episode: YouTube's search for the show, this week's videos
+     * longer than 20 minutes, from the show's own channel, with the show's name in the title (the channels' playlists
+     * hold only 4-10 minute clips). live: the name the TV list uses for the channel's live stream.
+     */
     static final Show[] SHOWS = {
-            new Show("ਨਿਊਜ਼18 ਪੰਜਾਬ", "ਖ਼ਬਰਾਂ ਦਾ ਪ੍ਰਾਈਮ ਟਾਈਮ", PL + "PLRYqz2DylBvVed30X_zcU6sNWS1v1CK5_", 21, 22, PUNJABI, "news18 punjab", false),
-            new Show("ਪੀਟੀਸੀ ਨਿਊਜ਼", "ਵਿਚਾਰ ਤਕਰਾਰ", PL + "PLcBmfrKPW6m0S_HxIUjyFy1cbLR7KErFT", 20, 21, PUNJABI, "ptc news", false),
-            new Show("ਏਬੀਪੀ ਸਾਂਝਾ", "ਬਹਿਸ ਤੇ ਖ਼ਾਸ ਗੱਲਬਾਤ", CH + "UCYGZ0qW3w_dWExE3QzMkwZA", 19, 21, PUNJABI, "abp sanjha", true),
-            new Show("ਜ਼ੀ ਪੰਜਾਬ ਹਰਿਆਣਾ ਹਿਮਾਚਲ", "ਬਹਿਸ", CH + "UC74B_5d3ikBd7t4cm4RuHTg", 19, 21, PUNJABI, "zee punjab", true),
-            new Show("ਪ੍ਰੋ ਪੰਜਾਬ ਟੀਵੀ", "ਬਹਿਸ", CH + "UCCr0ngRlzR4BArGjR2v2cNw", 19, 21, PUNJABI, "pro punjab", true),
-            new Show("Aaj Tak", "Halla Bol (ਹੱਲਾ ਬੋਲ)", PL + "PLP-nGFpz3fa-ZT2YKfqzI-ayeZV0n8qAh", 18, 19, HINDI, "aaj tak", false),
-            new Show("Aaj Tak", "Khabardar (ਖ਼ਬਰਦਾਰ)", PL + "PLP-nGFpz3fa_WhTUe4436yzqG18CglOIu", 20, 21, HINDI, "aaj tak", false),
-            new Show("Zee News", "Taal Thok Ke (ਤਾਲ ਠੋਕ ਕੇ)", PL + "PLKD9IRjNEpXvnQVQNMMccXEmUg6RjyjU8", 18, 19, HINDI, "zee news", false),
-            new Show("Zee News", "DNA", PL + "PLerP3tJGI5iw", 21, 22, HINDI, "zee news", false),
-            new Show("India TV", "Aaj Ki Baat (ਰਜਤ ਸ਼ਰਮਾ)", PL + "PLrPV4CIjXWRqfuPE2M3aMGB_mEcIg9kR2", 21, 22, HINDI, "india tv", false),
-            new Show("India TV", "Coffee Par Kurukshetra", PL + "PLrPV4CIjXWRp-eUcROZt6GMRFd1loXhL-", 18, 19, HINDI, "india tv", false),
-            new Show("News18 India", "Aar Paar (ਆਰ ਪਾਰ)", PL + "PLl9a-rLzMUxvO--lm_kKzwgXBDo8ZhVdq", 19, 20, HINDI, "news18 india", false),
-            new Show("ABP News", "Seedha Sawal (ਸੀਧਾ ਸਵਾਲ)", PL + "PLEUgKXxxL44w", 19, 21, HINDI, "abp news", false),
-            new Show("Republic Bharat", "Poochta Hai Bharat", PL + "PLCPti6993eOslWzmAHtYgPBPMWr-SDwmc", 19, 21, HINDI, "republic bharat", false),
-            new Show("Times Now Navbharat", "Rashtravad (ਰਾਸ਼ਟਰਵਾਦ)", PL + "PLN6PzSJehn1gJ1Ad45Zk_1S1Moeiemg95", 17, 18, HINDI, "navbharat", false),
-            new Show("Times Now Navbharat", "Brahmastra (ਬ੍ਰਹਮਾਸਤਰ)", PL + "PLN6PzSJehn1hu1dWeRH5gZ17P7Q9BaUfM", 13, 14, HINDI, "navbharat", false),
+            show(Ui.L("ਨਿਊਜ਼18 ਪੰਜਾਬ"), Ui.L("ਖ਼ਬਰਾਂ ਦਾ ਪ੍ਰਾਈਮ ਟਾਈਮ"), "Khabran Da Prime Time", "UC-crZTQNRzZgzyighTKF0nQ", "prime time", 21, 22, PUNJABI, "news18 punjab"),
+            show(Ui.L("ਪੀਟੀਸੀ ਨਿਊਜ਼"), Ui.L("ਵਿਚਾਰ ਤਕਰਾਰ"), "Vichar Taqrar", "UCcMX9avFnu60FVSO1NfAvvg", "vichar taqrar|ਵਿਚਾਰ ਤਕਰਾਰ", 20, 21, PUNJABI, "ptc news"),
+            show("Aaj Tak", Ui.L("Halla Bol (ਹੱਲਾ ਬੋਲ)"), "Halla Bol", "UCt4t-jeY85JegMlZ-E5UWtA", "halla bol", 18, 19, HINDI, "aaj tak"),
+            show("Aaj Tak", Ui.L("Khabardar (ਖ਼ਬਰਦਾਰ)"), "Khabardar", "UCt4t-jeY85JegMlZ-E5UWtA", "khabardar", 20, 21, HINDI, "aaj tak"),
+            show("Zee News", Ui.L("Taal Thok Ke (ਤਾਲ ਠੋਕ ਕੇ)"), "Taal Thok Ke", "UCIvaYmXn910QMdemBG3v1pQ", "taal thok ke", 18, 19, HINDI, "zee news"),
+            show("Zee News", "DNA", "DNA Rahul Sinha", "UCIvaYmXn910QMdemBG3v1pQ", "\\bdna\\b", 21, 22, HINDI, "zee news"),
+            show("India TV", Ui.L("Aaj Ki Baat (ਰਜਤ ਸ਼ਰਮਾ)"), "Aaj Ki Baat Rajat Sharma", "UCttspZesZIDEwwpVIgoZtWQ", "aaj ki baat", 21, 22, HINDI, "india tv"),
+            show("India TV", "Coffee Par Kurukshetra", "Coffee Par Kurukshetra", "UCttspZesZIDEwwpVIgoZtWQ", "kurukshetra", 18, 19, HINDI, "india tv"),
+            show("News18 India", Ui.L("Aar Paar (ਆਰ ਪਾਰ)"), "Aar Paar", "UCPP3etACgdUWvizcES1dJ8Q", "aar paar", 19, 20, HINDI, "news18 india"),
+            show("ABP News", Ui.L("Seedha Sawal (ਸੀਧਾ ਸਵਾਲ)"), "Sandeep Chaudhary", "UCRWFSbif-RFENbBrSiez1DA", "sandeep chaudhary|seedha sawal", 19, 21, HINDI, "abp news"),
+            show("Republic Bharat", "Poochta Hai Bharat", "Poochta Hai Bharat", "UC7wXt18f2iA3EDXeqAVuKng", "poochta hai bharat", 19, 21, HINDI, "republic bharat"),
+            show("Times Now Navbharat", Ui.L("Rashtravad (ਰਾਸ਼ਟਰਵਾਦ)"), "Rashtravad", "UCMk9Tdc-d1BIcAFaSppiVkw", "rashtravad", 17, 18, HINDI, "navbharat"),
+            show("Times Now Navbharat", Ui.L("Brahmastra (ਬ੍ਰਹਮਾਸਤਰ)"), "Brahmastra", "UCMk9Tdc-d1BIcAFaSppiVkw", "brahmastra", 13, 14, HINDI, "navbharat"),
     };
+
+    /** A show found by search: its key holds the search words, the channel and the title pattern. */
+    private static Show show(String channel, String name, String query, String channelId, String titleRe, int from, int to,
+                             String lang, String live) {
+        return new Show(channel, name, SEARCH + query + "|" + channelId + "|" + titleRe, from, to, lang, live, false);
+    }
+
+    private static final String SEARCH = "search:";
+    private static final int MIN_S = 18 * 60, MAX_S = 3 * 3600; // a full episode; not a clip, not an all-day stream
 
     /** For the channel feeds: titles that are debates or panel discussions. */
     private static final Pattern DEBATE = Pattern.compile(
@@ -83,8 +93,17 @@ final class Debates {
 
     /** One episode (or part of one). */
     static final class Ep {
-        final String vid, title; final long time; final Show show;
-        Ep(String vid, String title, long time, Show show) { this.vid = vid; this.title = title; this.time = time; this.show = show; }
+        final String vid, title; final long time; final Show show; final int seconds; // 0: not known
+        Ep(String vid, String title, long time, Show show, int seconds) {
+            this.vid = vid; this.title = title; this.time = time; this.show = show; this.seconds = seconds;
+        }
+
+        /** Ui.L("44 ਮਿੰਟ"), Ui.L("1 ਘੰਟਾ 8 ਮਿੰਟ") (empty when not known). */
+        String length() {
+            if (seconds <= 0) return "";
+            int m = Math.round(seconds / 60f), h = m / 60;
+            return h > 0 ? h + Ui.L(h == 1 ? Ui.L(" ਘੰਟਾ ") : Ui.L(" ਘੰਟੇ ")) + (m % 60) + Ui.L(" ਮਿੰਟ") : m + Ui.L(" ਮਿੰਟ");
+        }
 
         /** As a story, so 👍 / 👎 and "stories like it" work the same way as for the news. */
         NewsItem asItem() {
@@ -101,7 +120,7 @@ final class Debates {
         String thumb() { return "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg"; }
     }
 
-    private static final long EVERY = 2 * 3600_000L, KEEP = 7 * 86400_000L;
+    private static final long EVERY = 4 * 3600_000L, KEEP = 7 * 86400_000L;
 
     private static File file(Context c) { return new File(c.getFilesDir(), "debates.json"); }
 
@@ -121,7 +140,7 @@ final class Debates {
                 JSONObject o = a.getJSONObject(i);
                 Show s = byFeed.get(o.getString("f"));
                 long t = o.getLong("t");
-                if (s != null && t > cut) out.add(new Ep(o.getString("v"), o.getString("n"), t, s));
+                if (s != null && t > cut) out.add(new Ep(o.getString("v"), o.getString("n"), t, s, o.optInt("d", 0)));
             }
         } catch (Exception ignored) { }
         out.sort((x, y) -> Long.compare(y.time, x.time));
@@ -136,6 +155,11 @@ final class Debates {
         long cut = System.currentTimeMillis() - KEEP;
         for (Show s : shows(c)) {
             try {
+                if (s.feed.startsWith(SEARCH)) {
+                    for (Ep e : search(s)) if (e.time > cut && !all.containsKey(e.vid)) all.put(e.vid, e);
+                    ok++;
+                    continue;
+                }
                 String x = text(s.feed);
                 ok++;
                 Matcher m = ENTRY.matcher(x);
@@ -146,7 +170,7 @@ final class Debates {
                     if (s.filter && !DEBATE.matcher(title).find()) continue;
                     long t = parseTime(pub);
                     if (t < cut || all.containsKey(vid)) continue;
-                    all.put(vid, new Ep(vid, title, t, s));
+                    all.put(vid, new Ep(vid, title, t, s, 0));
                 }
             } catch (Exception ignored) { /* this feed is down: the others still count */ }
         }
@@ -154,11 +178,79 @@ final class Debates {
         try {
             JSONArray a = new JSONArray();
             for (Ep e : all.values())
-                a.put(new JSONObject().put("v", e.vid).put("n", e.title).put("t", e.time).put("f", e.show.feed));
+                a.put(new JSONObject().put("v", e.vid).put("n", e.title).put("t", e.time).put("f", e.show.feed).put("d", e.seconds));
             Files.write(file(c).toPath(), a.toString().getBytes(StandardCharsets.UTF_8));
             Ui.prefs(c).edit().putLong("debatesAt", System.currentTimeMillis()).apply();
         } catch (Exception ignored) { }
         return all.size() != before;
+    }
+
+    // ---------------------------------------------------------------- full episodes, by search
+
+    /** This week's full episodes of a show (YouTube's search page, about 300 kB). */
+    private static List<Ep> search(Show s) throws Exception {
+        String[] k = s.feed.substring(SEARCH.length()).split("\\|", 3);
+        Pattern want = Pattern.compile(k[2], Pattern.CASE_INSENSITIVE);
+        String page = text("https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(k[0], "UTF-8")
+                + "&sp=EgQIAxgC&hl=en"); // this week, over 20 minutes
+        int a = page.indexOf("var ytInitialData = ");
+        if (a < 0) return new ArrayList<>();
+        a += "var ytInitialData = ".length();
+        int b = page.indexOf(";</script>", a);
+        Object data = new org.json.JSONTokener(page.substring(a, b)).nextValue();
+        List<Ep> out = new ArrayList<>();
+        walk(data, s, k[1], want, out);
+        return out;
+    }
+
+    private static void walk(Object o, Show s, String channelId, Pattern want, List<Ep> out) throws Exception {
+        if (o instanceof JSONObject) {
+            JSONObject j = (JSONObject) o;
+            JSONObject v = j.optJSONObject("videoRenderer");
+            if (v != null) { take(v, s, channelId, want, out); return; }
+            for (java.util.Iterator<String> it = j.keys(); it.hasNext(); ) walk(j.get(it.next()), s, channelId, want, out);
+        } else if (o instanceof JSONArray) {
+            JSONArray a = (JSONArray) o;
+            for (int i = 0; i < a.length(); i++) walk(a.get(i), s, channelId, want, out);
+        }
+    }
+
+    private static void take(JSONObject v, Show s, String channelId, Pattern want, List<Ep> out) {
+        try {
+            String owner = v.getJSONObject("ownerText").getJSONArray("runs").getJSONObject(0)
+                    .getJSONObject("navigationEndpoint").getJSONObject("browseEndpoint").getString("browseId");
+            if (!owner.equals(channelId)) return;
+            StringBuilder t = new StringBuilder();
+            JSONArray runs = v.getJSONObject("title").getJSONArray("runs");
+            for (int i = 0; i < runs.length(); i++) t.append(runs.getJSONObject(i).optString("text"));
+            String title = t.toString();
+            if (!want.matcher(title).find()) return;
+            int sec = seconds(v.getJSONObject("lengthText").getString("simpleText"));
+            if (sec < MIN_S || sec > MAX_S) return;
+            long when = ago(v.getJSONObject("publishedTimeText").getString("simpleText"));
+            out.add(new Ep(v.getString("videoId"), title, when, s, sec));
+        } catch (Exception ignored) { /* a live stream now on air, or another kind of result */ }
+    }
+
+    /** "1:07:40" in seconds. */
+    private static int seconds(String len) {
+        int t = 0;
+        for (String p : len.split(":")) t = t * 60 + Integer.parseInt(p.trim());
+        return t;
+    }
+
+    private static final Pattern AGO = Pattern.compile("(\\d+)\\s*(s|sec|second|m|min|minute|h|hour|d|day|w|week|mo|month|y|year)s?\\b");
+
+    /** "15h ago", "Streamed 1 day ago": about when. */
+    private static long ago(String s) {
+        Matcher m = AGO.matcher(s.toLowerCase(java.util.Locale.ROOT));
+        long now = System.currentTimeMillis();
+        if (!m.find()) return now;
+        long n = Long.parseLong(m.group(1));
+        String u = m.group(2);
+        long unit = u.startsWith("s") ? 1000L : u.equals("m") || u.startsWith("min") ? 60_000L : u.startsWith("h") ? 3600_000L
+                : u.startsWith("d") ? 86400_000L : u.startsWith("w") ? 7 * 86400_000L : u.startsWith("mo") ? 30 * 86400_000L : 365 * 86400_000L;
+        return now - n * unit;
     }
 
     // ---------------------------------------------------------------- channels the reader added
@@ -166,7 +258,7 @@ final class Debates {
     /** The built-in shows and the reader's own channels (all their videos; likes sort them). */
     static List<Show> shows(Context c) {
         List<Show> out = new ArrayList<>(java.util.Arrays.asList(SHOWS));
-        for (String[] ch : mine(c)) out.add(new Show(ch[1], "ਤੁਹਾਡਾ ਚੈਨਲ", CH + ch[0], -1, -1, "", ch[1].toLowerCase(java.util.Locale.ROOT), false));
+        for (String[] ch : mine(c)) out.add(new Show(ch[1], Ui.L("ਤੁਹਾਡਾ ਚੈਨਲ"), CH + ch[0], -1, -1, "", ch[1].toLowerCase(java.util.Locale.ROOT), false));
         return out;
     }
 

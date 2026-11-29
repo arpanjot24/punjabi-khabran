@@ -25,6 +25,9 @@ abstract class Tts {
 
     abstract void speak(String text, int mode, String id);
     abstract void silence(long ms, int mode, String id);
+
+    /** The ਖ਼ਬਰਨਾਮਾ's signature tune, in turn with the speech. */
+    void tune(Context c, int mode, String id) { silence(2300, mode, id); }
     abstract void setRate(float rate);
     abstract void stop();
     abstract boolean isSpeaking();
@@ -48,21 +51,25 @@ abstract class Tts {
             tts = new TextToSpeech(c, st -> {
                 if (st != TextToSpeech.SUCCESS || tts == null) { onReady.ready(false); return; }
                 int r;
-                try { r = tts.setLanguage(new Locale("pa", "IN")); } catch (Exception e) { r = TextToSpeech.LANG_NOT_SUPPORTED; }
+                try { r = tts.setLanguage(Ui.en ? new Locale("en", "IN") : new Locale("pa", "IN")); } catch (Exception e) { r = TextToSpeech.LANG_NOT_SUPPORTED; }
                 if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) { onReady.ready(false); return; }
-                VoicePicker.apply(c, tts);
+                if (!Ui.en) VoicePicker.apply(c, tts);
                 onReady.ready(true);
             });
         }
 
         @Override void speak(String text, int mode, String id) { tts.speak(text, mode, null, id); }
         @Override void silence(long ms, int mode, String id) { tts.playSilentUtterance(ms, mode, id); }
+        @Override void tune(Context c, int mode, String id) {
+            tts.addEarcon("[tune]", c.getPackageName(), R.raw.jingle);
+            tts.playEarcon("[tune]", mode, null, id);
+        }
         @Override void setRate(float rate) { tts.setSpeechRate(rate); }
         @Override void stop() { if (tts != null) tts.stop(); }
         @Override boolean isSpeaking() { return tts != null && tts.isSpeaking(); }
         @Override void shutdown() { if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } }
         @Override void setListener(UtteranceProgressListener l) { tts.setOnUtteranceProgressListener(l); }
-        @Override void prepare(Context c) { VoicePicker.apply(c, tts); }
+        @Override void prepare(Context c) { if (!Ui.en) VoicePicker.apply(c, tts); }
         @Override boolean toFile(String text, File out, String id) { return tts.synthesizeToFile(text, (Bundle) null, out, id) == TextToSpeech.SUCCESS; }
         @Override boolean reportsWords() { return true; }
         @Override int maxInput() { return Math.max(200, TextToSpeech.getMaxSpeechInputLength() - 10); }

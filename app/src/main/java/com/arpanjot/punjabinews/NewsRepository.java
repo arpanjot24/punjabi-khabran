@@ -235,9 +235,12 @@ final class NewsRepository {
             for (NewsItem n : list) {
                 NewsItem o = old.get(n.id);
                 if (o != null && o.english && hasGurmukhi(o.title)) { // translated before
+                    n.enTitle = o.enTitle != null ? o.enTitle : n.title;
+                    n.enSummary = o.enSummary != null ? o.enSummary : n.summary;
                     n.title = o.title; n.summary = o.summary;
                 } else {
                     if (!Translator.anyAvailable()) continue; // translators asked us to slow down: try again later
+                    n.enTitle = n.title; n.enSummary = n.summary; // the paper's own English (English mode)
                     try {
                         List<String> tr = Translator.toPunjabi(java.util.Arrays.asList(n.title, n.summary)); // one request
                         n.title = tr.get(0);
@@ -663,6 +666,14 @@ final class NewsRepository {
         n.detailed = true;
         if (changed) save();
         return paras;
+    }
+
+    /** An English paper's own text, untranslated (English mode). */
+    List<String> originalBody(NewsItem n) {
+        try {
+            String html = Http.text(n.link, 1_500_000);
+            return Summarizer.withoutFiller(extract(html, n.link, true));
+        } catch (Exception e) { return null; }
     }
 
     /** Translates paragraphs in a few big requests (about 3,500 characters each) rather than one per paragraph. */

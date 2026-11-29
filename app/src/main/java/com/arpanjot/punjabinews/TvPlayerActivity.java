@@ -45,7 +45,7 @@ public class TvPlayerActivity extends Activity {
 
     // ---------------------------------------------------------------- picture-in-picture
 
-    private boolean resumed, pip;
+    private boolean resumed, pip, toNewsLater;
 
     @Override protected void onResume() { super.onResume(); resumed = true; }
     @Override protected void onPause() { super.onPause(); resumed = false; }
@@ -65,9 +65,8 @@ public class TvPlayerActivity extends Activity {
     /** ‹ ਪਿੱਛੇ: back to the news, the picture keeps playing in the corner. */
     private void backToNews() {
         if (playingNow() && Ui.pipBlocked(this)) { Ui.askPip(this); return; } // switched off on this phone
-        if (playingNow() && toPip()) {
-            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-        } else finish();
+        if (playingNow() && toPip()) toNewsLater = true; // the news comes forward once the small window has settled
+        else finish();
     }
 
     @Override public void onBackPressed() { backToNews(); }
@@ -75,11 +74,21 @@ public class TvPlayerActivity extends Activity {
     @Override public void onPictureInPictureModeChanged(boolean in, android.content.res.Configuration c) {
         super.onPictureInPictureModeChanged(in, c);
         pip = in;
+        // some phones (Xiaomi) close the small window if another screen opens while it is still forming: wait a moment
+        if (in && toNewsLater) {
+            toNewsLater = false;
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                if (pip && !isFinishing()) startActivity(new Intent(this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            }, 900);
+        }
         showChrome(!in);
         // the small window's ✕: it closes without coming back to full screen
         if (!in) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { if (!resumed && !isFinishing()) closedFromPip(); }, 600);
     }
 
+
+    @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -108,7 +117,7 @@ public class TvPlayerActivity extends Activity {
         top.setBackgroundColor(0x99000000);
         top.setPadding((int) (10 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
         TextView back = new TextView(this);
-        back.setText("‹ ਪਿੱਛੇ");
+        back.setText(Ui.L("‹ ਪਿੱਛੇ"));
         back.setTextSize(18);
         back.setTextColor(getColor(R.color.text));
         Ui.face(back, Typeface.BOLD);
@@ -146,7 +155,7 @@ public class TvPlayerActivity extends Activity {
         view.setPlayer(player);
         player.addListener(new Player.Listener() {
             @Override public void onPlayerError(PlaybackException e) {
-                msg.setText("ਇਹ ਚੈਨਲ ਹੁਣ ਨਹੀਂ ਚੱਲ ਰਿਹਾ।\nਪਿੱਛੇ ਜਾ ਕੇ ਕੋਈ ਹੋਰ ਚੈਨਲ ਚੁਣੋ।");
+                msg.setText(Ui.L("ਇਹ ਚੈਨਲ ਹੁਣ ਨਹੀਂ ਚੱਲ ਰਿਹਾ।\nਪਿੱਛੇ ਜਾ ਕੇ ਕੋਈ ਹੋਰ ਚੈਨਲ ਚੁਣੋ।"));
                 msg.setVisibility(android.view.View.VISIBLE);
             }
             @Override public void onPlaybackStateChanged(int state) {
