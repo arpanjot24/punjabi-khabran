@@ -95,6 +95,25 @@
                 android:layout_weight="1"
                 android:textColor="@color/meta" />
 
+            <!-- 👍 / 👎: more / less news like this -->
+            <TextView
+                android:id="@+id/like"
+                android:layout_width="48dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/btn_outline"
+                android:contentDescription="ਪਸੰਦ"
+                android:gravity="center" />
+
+            <TextView
+                android:id="@+id/dislike"
+                android:layout_width="48dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/btn_outline"
+                android:contentDescription="ਨਾਪਸੰਦ"
+                android:gravity="center" />
+
             <!-- reads the headline and key points aloud -->
             <TextView
                 android:id="@+id/play"

@@ -39,4 +39,23 @@
             android:paddingTop="3dp"
             android:textColor="@color/meta" />
     </LinearLayout>
+
+    <!-- small 👍 / 👎 -->
+    <TextView
+        android:id="@+id/like"
+        android:layout_width="40dp"
+        android:layout_height="36dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="6dp"
+        android:contentDescription="ਪਸੰਦ"
+        android:gravity="center" />
+
+    <TextView
+        android:id="@+id/dislike"
+        android:layout_width="40dp"
+        android:layout_height="36dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="2dp"
+        android:contentDescription="ਨਾਪਸੰਦ"
+        android:gravity="center" />
 </LinearLayout>

@@ -43,27 +43,10 @@ final class SettingsDialog {
                     if (LocalVoice.installed(a)) setEngine(a, "local"); else downloadVoice(a);
                 }));
 
-        box.addView(heading(a, "AI ਸਾਰ (Gemma, ਟੈਬਲੇਟ ਦੇ ਅੰਦਰ)"));
-        boolean aiOn = Gemma.enabled(a);
-        String why = Gemma.unsupported(a);
-        box.addView(choice(a, (aiOn ? "✓ " : "  ") + "AI ਸਾਰ ਚਾਲੂ",
-                why != null ? why
-                        : Gemma.installed(a) ? "ਅੱਜ ਦੀਆਂ 10 ਸਭ ਤੋਂ ਅਹਿਮ ਖ਼ਬਰਾਂ ਦਾ ਸਾਰ AI ਪਿੱਛੇ ਹੀ ਪਿੱਛੇ ਲਿਖਦੀ ਹੈ (ਚਾਰਜ ਹੁੰਦਿਆਂ ਜਾਂ 40% ਤੋਂ ਵੱਧ ਬੈਟਰੀ ਤੇ)। ਬਾਕੀ ਕਿਸੇ ਵੀ ਖ਼ਬਰ ਵਿੱਚ 'AI ਸਾਰ' ਬਟਨ ਦਬਾਓ।"
-                        : "ਖ਼ਬਰਾਂ ਦਾ ਛੋਟਾ ਸਾਰ AI ਲਿਖਦੀ ਹੈ। ਪਹਿਲੀ ਵਾਰ 4.5 GB ਡਾਊਨਲੋਡ ਹੋਵੇਗਾ (Wi-Fi ਤੇ, ਲਗਭਗ 15–30 ਮਿੰਟ)।",
-                aiOn, v -> {
-                    dlg[0].dismiss();
-                    if (why != null) { Toast.makeText(a, why, Toast.LENGTH_LONG).show(); return; }
-                    if (Gemma.installed(a)) setAi(a, true); else downloadGemma(a);
-                }));
-        box.addView(choice(a, (aiOn ? "  " : "✓ ") + "AI ਸਾਰ ਬੰਦ", "ਕਾਰਡਾਂ ਤੇ ਆਮ ਸਾਰ (ਖ਼ਬਰ ਦੇ ਆਪਣੇ ਵਾਕ)। ਖ਼ਬਰ ਖੋਲ੍ਹ ਕੇ 'AI ਸਾਰ' ਫਿਰ ਵੀ ਮਿਲੇਗਾ।", !aiOn, v -> {
-            dlg[0].dismiss();
-            setAi(a, false);
-        }));
-
         box.addView(heading(a, "ਤੁਹਾਡੀ ਪਸੰਦ"));
         box.addView(choice(a, "ਪਸੰਦ / ਨਾਪਸੰਦ ਭੁਲਾਓ", Likes.any(a)
                 ? "ਖ਼ਬਰਾਂ ਤੁਹਾਡੀ ਪਸੰਦ ਮੁਤਾਬਕ ਉੱਪਰ-ਹੇਠਾਂ ਹੋ ਰਹੀਆਂ ਹਨ। ਇਹ ਸਭ ਭੁਲਾ ਕੇ ਮੁੜ ਆਮ ਤਰਤੀਬ।"
-                : "ਹਰ ਖ਼ਬਰ ਵਿੱਚ 'ਪਸੰਦ' / 'ਨਾਪਸੰਦ' ਦਬਾਓ: ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਉੱਪਰ / ਹੇਠਾਂ ਹੋ ਜਾਣਗੀਆਂ।", false, v -> {
+                : "ਖ਼ਬਰਾਂ ਤੇ 👍 / 👎 ਦਬਾਓ: ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਉੱਪਰ / ਹੇਠਾਂ ਹੋ ਜਾਣਗੀਆਂ।", false, v -> {
             dlg[0].dismiss();
             Likes.reset(a);
             Toast.makeText(a, "ਪਸੰਦ ਭੁਲਾ ਦਿੱਤੀ। ਆਮ ਤਰਤੀਬ।", Toast.LENGTH_SHORT).show();
@@ -117,46 +100,6 @@ final class SettingsDialog {
         Ui.prefs(a).edit().putString("engine", engine).apply();
         Playback.get(a).speaker.reloadEngine();
         Toast.makeText(a, "local".equals(engine) ? "ਹੁਣ ਐਪ ਦੀ ਆਪਣੀ ਆਵਾਜ਼ ਪੜ੍ਹੇਗੀ।" : "ਹੁਣ Google ਦੀ ਆਵਾਜ਼ ਪੜ੍ਹੇਗੀ।", Toast.LENGTH_LONG).show();
-    }
-
-    private static void setAi(Activity a, boolean on) {
-        Ui.prefs(a).edit().putBoolean("gemma", on).apply();
-        if (on) {
-            AiWriter.start(a, () -> { if (a instanceof MainActivity) ((MainActivity) a).redraw(); });
-            Toast.makeText(a, "AI ਸਾਰ ਚਾਲੂ। ਖ਼ਬਰਾਂ ਦੇ ਸਾਰ ਹੌਲੀ-ਹੌਲੀ ਬਣਦੇ ਜਾਣਗੇ।", Toast.LENGTH_LONG).show();
-        } else {
-            AiWriter.stop();
-            Toast.makeText(a, "AI ਸਾਰ ਬੰਦ।", Toast.LENGTH_SHORT).show();
-        }
-        if (a instanceof MainActivity) ((MainActivity) a).redraw();
-    }
-
-    /**
-     * Downloads Gemma once (4.5 GB) in the background, with progress in the notification area; the AI summaries
-     * switch on by themselves when it is done. This window only shows the progress and may be closed.
-     */
-    private static void downloadGemma(Activity a) {
-        TextView msg = new TextView(a);
-        int p = (int) (24 * a.getResources().getDisplayMetrics().density);
-        msg.setPadding(p, p, p, p);
-        msg.setTextSize(18);
-        AlertDialog dlg = new AlertDialog.Builder(a).setTitle("AI ਸਾਰ").setView(msg)
-                .setPositiveButton("ਠੀਕ ਹੈ", null)
-                .setOnDismissListener(d -> GemmaDownload.onProgress = null)
-                .show();
-        Runnable update = () -> {
-            int pc = GemmaDownload.percent;
-            if (GemmaDownload.running())
-                msg.setText("Gemma ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ… " + Math.max(0, pc) + "%\n\nਇਹ ਪਿੱਛੇ ਚੱਲਦਾ ਰਹੇਗਾ: ਤੁਸੀਂ ਐਪ ਬੰਦ ਕਰ ਸਕਦੇ ਹੋ। "
-                        + "ਤਰੱਕੀ ਉੱਪਰ ਸੂਚਨਾ ਵਿੱਚ ਦਿਸੇਗੀ। ਪੂਰਾ ਹੋਣ ਤੇ AI ਸਾਰ ਆਪੇ ਚਾਲੂ ਹੋ ਜਾਣਗੇ।");
-            else if (Gemma.installed(a)) { msg.setText("Gemma ਤਿਆਰ ਹੈ। AI ਸਾਰ ਚਾਲੂ।"); if (a instanceof MainActivity) ((MainActivity) a).redraw(); }
-            else msg.setText("ਡਾਊਨਲੋਡ ਰੁਕ ਗਿਆ। ⚙ ਤੋਂ ਦੁਬਾਰਾ ਦਬਾਓ, ਉੱਥੋਂ ਹੀ ਸ਼ੁਰੂ ਹੋਵੇਗਾ।");
-        };
-        GemmaDownload.onProgress = update;
-        Ui.askNotifications(a); // so the download's progress shows in the notification area
-        GemmaDownload.start(a);
-        main.postDelayed(update, 300);
-        if (a instanceof MainActivity) main.postDelayed(((MainActivity) a)::redraw, 1500); // starts the top bar
     }
 
     /** The app's own voice has a newer, clearer version: ask once to download it (the old file is replaced). */

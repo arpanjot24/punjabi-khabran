@@ -20,9 +20,9 @@ Get the latest APK from [Releases](https://github.com/arpanjot24/punjabi-khabran
 
 The offline voice is Meta's [MMS-TTS Punjabi](https://huggingface.co/facebook/mms-tts-pan) model, converted to ONNX and published in the `voice-v1` release. It is licensed **CC BY-NC 4.0** (non-commercial use only). It runs with [ONNX Runtime](https://onnxruntime.ai/) (MIT).
 
-## AI summaries (optional, tablets)
+## Recommendations
 
-⚙ → AI ਸਾਰ: Google's Gemma 3n (E4B, 4-bit build published by Unsloth) runs on the device and writes short Punjabi summaries of today's important stories in the background. It is used only for Punjabi summaries (tests showed it is unreliable for translation), and every summary passes a Punjabi-only check. Needs a 64-bit device with 8 GB memory; about 4.5 GB download. Gemma is provided under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms).
+👍 / 👎 on cards, headlines and stories move similar news up or down (shared words with liked/disliked stories, plus paper, section and headline words; newer votes count more). Plain word matching, offline.
 
 ## Building
 
@@ -31,8 +31,6 @@ Plain Android SDK (no AndroidX), Java 17, Android Gradle Plugin 8.5, Gradle 8.7.
 ```
 gradle assembleFamilyDebug
 ```
-
-On-device AI summaries use [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT): run `scripts/fetch-llama.sh` once before building. Needs the Android NDK 29 and CMake 3.22.
 
 Flavors: `family` (full reader) and `share` (summaries only; full stories open on each paper's website).
 

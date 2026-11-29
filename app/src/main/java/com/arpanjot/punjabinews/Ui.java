@@ -67,7 +67,8 @@ final class Ui {
             {"📺", R.drawable.ic_tv}, {"✓", R.drawable.ic_check}, {"🌙", R.drawable.ic_moon},
             {"🔬", R.drawable.ic_science}, {"🌍", R.drawable.ic_globe}, {"🏏", R.drawable.ic_trophy},
             {"🗳", R.drawable.ic_pillars}, {"🌼", R.drawable.ic_heart}, {"🇮🇳", R.drawable.ic_flag},
-            {"🎁", R.drawable.ic_gift}, {"✕", R.drawable.ic_close}};
+            {"🎁", R.drawable.ic_gift}, {"✕", R.drawable.ic_close},
+            {"👍", R.drawable.ic_thumb_up}, {"👎", R.drawable.ic_thumb_down}};
 
     /**
      * The text with its symbols (▶ 🔊 📅 …) drawn as the app's own icons, in the colour and size of the text
@@ -171,6 +172,13 @@ final class Ui {
         if (prefs(a).getBoolean("askedNotif", false)) return;
         prefs(a).edit().putBoolean("askedNotif", true).apply();
         a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7);
+    }
+
+    /** After 👍 / 👎: says what it does (nothing when a vote was taken back). */
+    static void likedToast(Context c, int now) {
+        if (now == 0) return;
+        android.widget.Toast.makeText(c, now > 0 ? "ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਹੁਣ ਉੱਪਰ ਆਉਣਗੀਆਂ।" : "ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਹੁਣ ਹੇਠਾਂ ਜਾਣਗੀਆਂ।",
+                android.widget.Toast.LENGTH_SHORT).show();
     }
 
     /** Debug-only log line (silent in the release build). */

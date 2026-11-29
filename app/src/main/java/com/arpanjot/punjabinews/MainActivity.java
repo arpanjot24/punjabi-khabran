@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
         });
         ImageLoader.get(this).prune(4L * 86400000L);
         Updater.checkDaily(this); // a newer version on GitHub? (once a day)
-        AiWriter.start(this, this::redraw); // AI summaries for today's stories, if switched on
+        NewsRepository.removeOldAi(this); // (the AI summaries were taken out: free their space)
     }
 
     private int likesSeen = Likes.version;
@@ -211,8 +211,6 @@ public class MainActivity extends Activity {
         adapter.notifyDataSetChanged(); // font size or read marks may have changed
         updateMini();
         showSpeed(); // (may have been changed on the story screen)
-        main.removeCallbacks(aiTick);
-        main.post(aiTick);
         if (!pull.isRefreshing() && repo.lastFetch() > 0 && System.currentTimeMillis() - repo.lastFetch() > STALE_MS) refresh();
     }
 
@@ -325,7 +323,29 @@ public class MainActivity extends Activity {
         m.setText(meta);
         m.setTextSize(14 * scale);
         v.setOnClickListener(x -> open(n));
+        thumbs(v, n, true);
         return v;
+    }
+
+    /**
+     * 👍 / 👎 on a card or a headline line: lit when chosen, a second tap takes it back. A disliked story fades at
+     * once; the list re-sorts the next time it is shown (not under the reader's finger).
+     */
+    private void thumbs(View v, NewsItem n, boolean small) {
+        TextView up = v.findViewById(R.id.like), down = v.findViewById(R.id.dislike);
+        int vote = Likes.vote(this, n.id);
+        float size = (small ? 15 : 18) * Math.min(scale, 1.3f);
+        for (TextView t : new TextView[]{up, down}) t.setTextSize(size);
+        Ui.icons(up, "👍");
+        Ui.icons(down, "👎");
+        up.setTextColor(vote > 0 ? 0xFFFFFFFF : getColor(small ? R.color.meta : R.color.text));
+        down.setTextColor(vote < 0 ? 0xFFFFFFFF : getColor(small ? R.color.meta : R.color.text));
+        up.setBackgroundResource(vote > 0 ? R.drawable.btn_listen : small ? 0 : R.drawable.btn_outline);
+        down.setBackgroundResource(vote < 0 ? R.drawable.btn_listen : small ? 0 : R.drawable.btn_outline);
+        View fade = small ? v : v.findViewById(R.id.card);
+        fade.setAlpha(vote < 0 ? 0.45f : 1f);
+        up.setOnClickListener(x -> { Ui.likedToast(this, Likes.toggle(this, n, 1)); adapter.notifyDataSetChanged(); });
+        down.setOnClickListener(x -> { Ui.likedToast(this, Likes.toggle(this, n, -1)); adapter.notifyDataSetChanged(); });
     }
 
     // ---------------------------------------------------------------- ਖ਼ਬਰਨਾਮਾ (spoken bulletin)
@@ -771,34 +791,7 @@ public class MainActivity extends Activity {
     }
 
     /** Redraws the list (a new AI summary is ready, a setting changed). */
-    void redraw() { if (!isFinishing()) { adapter.notifyDataSetChanged(); main.removeCallbacks(aiTick); main.post(aiTick); } }
-
-    private final Runnable aiTick = new Runnable() {
-        @Override public void run() {
-            updateAiBar();
-            if (GemmaDownload.running() || AiWriter.running()) main.postDelayed(this, 2000);
-        }
-    };
-
-    /** The thin AI bar under the controls: download progress, or how many of today's summaries are ready. */
-    private void updateAiBar() {
-        View bar = findViewById(R.id.aiBar);
-        TextView t = findViewById(R.id.aiText);
-        android.widget.ProgressBar pb = findViewById(R.id.aiProgress);
-        if (GemmaDownload.running()) {
-            int pc = Math.max(0, GemmaDownload.percent);
-            t.setText("Gemma AI ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ · " + pc + "%");
-            pb.setProgress(pc);
-            bar.setVisibility(View.VISIBLE);
-            return;
-        }
-        if (!Gemma.enabled(this) || AiWriter.total == 0) { bar.setVisibility(View.GONE); return; }
-        int d = Math.min(AiWriter.done, AiWriter.total), n = AiWriter.total;
-        String what = AiWriter.running() ? "AI ਸਾਰ ਲਿਖ ਰਹੀ ਹੈ" : "battery".equals(AiWriter.state) ? "AI ਸਾਰ ਰੁਕੀ ਹੈ: ਚਾਰਜਰ ਲਗਾਓ" : "AI ਸਾਰ";
-        t.setText(what + " · ਅੱਜ ਦੀਆਂ " + n + " ਵਿੱਚੋਂ " + d + " ਤਿਆਰ");
-        pb.setProgress(n == 0 ? 0 : d * 100 / n);
-        bar.setVisibility(d >= n && !AiWriter.running() ? View.GONE : View.VISIBLE); // hidden once all are done
-    }
+    void redraw() { if (!isFinishing()) adapter.notifyDataSetChanged(); }
 
     private void changeSize(int delta) {
         if (!Ui.stepScale(this, delta)) return;
@@ -859,7 +852,6 @@ public class MainActivity extends Activity {
                     show();
                     details.execute(() -> radio.check(onWifi())); // newer Akashvani bulletin? (downloaded on Wi-Fi)
                     details.execute(this::checkVideo);
-                    AiWriter.start(this, this::redraw); // summaries for the new stories
                 } else {
                     Toast.makeText(this, R.string.no_internet, Toast.LENGTH_LONG).show();
                     if (all.isEmpty()) empty.setText(R.string.empty);
@@ -1168,7 +1160,7 @@ public class MainActivity extends Activity {
 
             String kind = Importance.kindLabel(n);
             String meta = (kind != null ? kind + "  ·  " : "") + Ui.ago(n.time)
-                    + (repo.aiPoints(n) != null ? "  ·  AI ਸਾਰ" : "");
+                    + (Likes.forYou(n) ? "  ·  ਤੁਹਾਡੀ ਪਸੰਦ" : "");
             if (n.english) meta += "\n" + getString(R.string.translated);
             m.setTextSize(15 * scale);
             badge.setText(n.source);
@@ -1210,6 +1202,7 @@ public class MainActivity extends Activity {
 
             v.findViewById(R.id.card).setOnClickListener(x -> open(n));
             v.findViewById(R.id.read).setOnClickListener(x -> open(n));
+            thumbs(v, n, false);
             return v;
         }
     }

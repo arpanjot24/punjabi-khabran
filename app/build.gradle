@@ -15,22 +15,10 @@ android {
         applicationId 'com.arpanjot.punjabinews'
         minSdk 26
         targetSdk 34
-        versionCode 7
-        versionName '1.4.2'
+        versionCode 8
+        versionName '1.5'
         // phones and tablets of the last ten years (keeps the voice engine's files small)
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
-        // the on-device AI (Gemma) engine: 64-bit only (it needs a modern processor and plenty of memory)
-        externalNativeBuild { cmake { abiFilters 'arm64-v8a'; arguments '-DCMAKE_BUILD_TYPE=Release' } }
-    }
-
-    ndkVersion '29.0.14206865'
-    externalNativeBuild {
-        cmake {
-            path 'src/main/cpp/CMakeLists.txt'
-            version '3.22.1'
-            // Windows limits path length; this project sits deep in the user folder, so build the C++ part nearer the top
-            buildStagingDirectory System.getProperty('user.home') + '/pn-cxx'
-        }
     }
 
     signingConfigs {

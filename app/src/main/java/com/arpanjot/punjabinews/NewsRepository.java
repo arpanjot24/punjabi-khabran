@@ -577,39 +577,21 @@ final class NewsRepository {
 
     // ---------------------------------------------------------------- full story
 
-    // ---------------------------------------------------------------- AI summaries (Gemma, on the tablet)
-
-    private File aiDir() { File d = new File(bodyDir.getParentFile(), "aisum"); //noinspection ResultOfMethodCallIgnored
-        d.mkdirs(); return d; }
-
-    private File aiFile(String id) { return new File(aiDir(), Integer.toHexString(id.hashCode()) + "_" + id.length() + ".txt"); }
-
-    /** Gemma's points for a story, if written and the AI summaries are switched on (cards, bulletin). */
-    List<String> aiPoints(NewsItem n) {
-        if (!Ui.prefs(appCtx()).getBoolean("gemma", false)) return null;
-        return aiSaved(n);
-    }
-
-    /** Gemma's points for a story if ever written (the story screen shows them even with the AI switched off). */
-    List<String> aiSaved(NewsItem n) {
-        File f = aiFile(n.id);
-        if (!f.exists() || f.length() < 10) return null;
-        try {
-            List<String> out = new ArrayList<>();
-            for (String l : new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).split("\n"))
-                if (!l.trim().isEmpty()) out.add(l.trim());
-            return out.isEmpty() ? null : out;
-        } catch (Exception e) { return null; }
-    }
-
-    /** Whether Gemma has already tried this story (written, or failed the safety check). */
-    boolean aiTried(NewsItem n) { return aiFile(n.id).exists(); }
-
-    /** Saves Gemma's points (or an empty file when it failed, so it is not tried again). */
-    void saveAi(NewsItem n, List<String> pts) {
-        try {
-            Files.write(aiFile(n.id).toPath(), (pts == null ? "" : String.join("\n", pts)).getBytes(StandardCharsets.UTF_8));
-        } catch (Exception ignored) { }
+    /** The AI summaries were tried and taken out (too slow): frees their space, above all the 4.5 GB model. */
+    static void removeOldAi(Context c) {
+        new Thread(() -> {
+            File models = new File(c.getFilesDir(), "models");
+            File[] fs = models.listFiles();
+            if (fs != null) for (File f : fs) if (f.getName().startsWith("gemma")) //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            File ai = new File(c.getCacheDir(), "aisum");
+            File[] as = ai.listFiles();
+            if (as != null) for (File f : as) //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            //noinspection ResultOfMethodCallIgnored
+            ai.delete();
+            Ui.prefs(c).edit().remove("gemma").apply();
+        }, "cleanup").start();
     }
 
     private File bodyFile(String id) {
@@ -627,13 +609,6 @@ final class NewsRepository {
      * from the saved full text. Null when the text isn't downloaded yet.
      */
     List<String> keyPoints(NewsItem n) {
-        List<String> ai = aiPoints(n); // a summary written by Gemma on this tablet, when switched on
-        if (ai != null) return ai;
-        return plainPoints(n);
-    }
-
-    /** The app's own summary: the story's most important sentences (no AI). */
-    List<String> plainPoints(NewsItem n) {
         List<String> hit = points.get(n.id);
         if (hit != null) return hit;
         List<String> paras = readBody(n.id);
