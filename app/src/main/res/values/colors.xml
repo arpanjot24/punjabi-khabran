@@ -1,10 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FFEFEFEF</color>
+    <!-- light (day) colours; the dark ones are in values-night -->
+    <color name="bg">#FFF2F1EF</color>
     <color name="bar">#FFFFFFFF</color>
     <color name="text">#FF000000</color>
     <color name="text2">#FF2B2B2B</color>
     <color name="meta">#FF555555</color>
     <color name="accent">#FFB33A00</color>
-    <color name="line">#FFCCCCCC</color>
+    <color name="line">#FFD9D6D2</color>
+
+    <color name="card">#FFFFFFFF</color>
+    <color name="card_stroke">#FFE0DDD9</color>
+    <color name="card_read">#FFF6FAF6</color>
+    <color name="card_read_stroke">#FFB9DDBB</color>
+    <color name="pill_read">#FFE3F2E4</color>
+    <color name="outline">#FF333333</color>
+    <color name="tab_stroke">#FF8A8A8A</color>
+    <color name="ripple">#33000000</color>
+    <color name="placeholder">#FFE4E4E4</color>
+    <color name="green">#FF2E7D32</color>
+    <color name="now_playing">#FFFFE9D6</color>
+    <color name="pull_bg">#FFFFF3E8</color>
+    <color name="pull_text">#FF333333</color>
 </resources>

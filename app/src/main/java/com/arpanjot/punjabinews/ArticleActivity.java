@@ -18,7 +18,6 @@ import java.util.Locale;
 
 /** Full story in big text, with read-aloud (and its speed) when the phone has a Punjabi voice. */
 public class ArticleActivity extends Activity {
-    private static final Locale PUNJABI = (Ui.en ? new Locale("en", "IN") : new Locale("pa", "IN"));
     private static final float[] RATES = {0.6f, 0.75f, 0.9f, 1.0f, 1.15f, 1.3f, 1.5f, 1.75f};
     private static final int DEFAULT_RATE = 2;
 
@@ -38,9 +37,21 @@ public class ArticleActivity extends Activity {
     private final List<Boolean> chTitle = new ArrayList<>();
     private final android.text.style.BackgroundColorSpan markBody = new android.text.style.BackgroundColorSpan(0xFFFFE08A);
     private final android.text.style.BackgroundColorSpan markHead = new android.text.style.BackgroundColorSpan(0xFFFFE08A);
+    private final android.text.style.ForegroundColorSpan inkBody = new android.text.style.ForegroundColorSpan(0xFF000000);
+    private final android.text.style.ForegroundColorSpan inkHead = new android.text.style.ForegroundColorSpan(0xFF000000);
     private android.widget.ScrollView scroll;
     private TextView followBtn;
     private Follow follow;
+
+    // 🌐 Translate: this one story shown (and read aloud) in English while the app stays in Punjabi
+    private TextView translateBtn;
+    private boolean showingEn, translating;
+    private List<String> paParas = new ArrayList<>(); // the story as loaded, in Punjabi
+    private List<String> enParas;                      // its English, once made
+    private String enTitle;
+
+    /** Text on screen and the voice are English: the whole app is, or this story was translated. */
+    private boolean english() { return Ui.en || showingEn; }
 
     @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
@@ -75,6 +86,12 @@ public class ArticleActivity extends Activity {
         if (item.english) m += "\n" + getString(R.string.translated);
         meta.setText(m);
         body.setText(item.summary);
+        translateBtn = findViewById(R.id.translate);
+        if (Ui.en) translateBtn.setVisibility(View.GONE); // already English
+        else {
+            showTranslate();
+            translateBtn.setOnClickListener(v -> toggleEnglish());
+        }
         if (item.image == null) img.setVisibility(View.GONE);
         else ImageLoader.get(this).load(img, item.image, () -> img.setVisibility(View.GONE));
         applySize();
@@ -91,9 +108,11 @@ public class ArticleActivity extends Activity {
         findViewById(R.id.slower).setOnClickListener(v -> changeRate(-1));
         findViewById(R.id.faster).setOnClickListener(v -> changeRate(1));
         TextView voice = findViewById(R.id.voice);
-        Ui.icons(voice, Ui.L("ਆਵਾਜ਼ ") + (VoicePicker.choice(this) + 1) + Ui.L(" · ਬਦਲੋ"));
+        // the voice button changes the voice of the story's language (Punjabi or English)
+        final boolean enVoice = showingEn || !NewsRepository.hasGurmukhi(item.title);
+        Ui.icons(voice, Ui.L("ਆਵਾਜ਼ ") + (VoicePicker.choice(this, enVoice) + 1) + Ui.L(" · ਬਦਲੋ"));
         voice.setOnClickListener(v -> {
-            int no = VoicePicker.next(this);
+            int no = VoicePicker.next(this, enVoice);
             Ui.icons(voice, Ui.L("ਆਵਾਜ਼ ") + no + Ui.L(" · ਬਦਲੋ"));
             if (tts == null) return;
             tts.prepare(getApplicationContext());
@@ -111,24 +130,29 @@ public class ArticleActivity extends Activity {
 
         new Thread(() -> {
             NewsRepository repo = NewsRepository.get(this);
-            List<String> full = Ui.en ? EnglishNews.body(this, item) : repo.body(item); // English mode: in English
+            List<String> full = Ui.en && item.english ? EnglishNews.body(this, item) : repo.body(item); // its own language
+            final String enHead = Ui.en ? EnglishNews.now(this, item)[0] : null;
+            if (enHead != null && !NewsRepository.hasGurmukhi(enHead)) main.post(() -> { if (!isFinishing()) headline.setText(enHead); });
             // public version: only the key points are shown (and read aloud); the full story is on the paper's website
             List<String> kp = BuildConfig.SAFE ? repo.keyPoints(item) : null;
             final List<String> p = BuildConfig.SAFE ? (kp != null ? kp : new ArrayList<>()) : full;
             main.post(() -> {
                 if (isFinishing()) return;
+                if (!p.isEmpty()) paParas = p;
+                if (showingEn || translating) { // the English is on screen (or coming): keep the Punjabi for later
+                    if (!BuildConfig.SAFE && !p.isEmpty()) { status.setVisibility(View.GONE); bodyReady = true; }
+                    return;
+                }
                 if (BuildConfig.SAFE) {
                     if (!p.isEmpty()) {
                         paras = p;
-                        StringBuilder sb = new StringBuilder();
-                        for (String s : p) sb.append(sb.length() > 0 ? "\n\n" : "").append("●  ").append(s);
-                        body.setText(sb);
+                        body.setText(bodyText(p));
                     }
                     return;
                 }
                 if (!p.isEmpty()) {
                     paras = p;
-                    body.setText(String.join("\n\n", p));
+                    body.setText(bodyText(p));
                     status.setVisibility(View.GONE);
                     bodyReady = true;
                     carryOn();
@@ -143,6 +167,98 @@ public class ArticleActivity extends Activity {
 
         initTts();
         setUpAi();
+    }
+
+    // ---------------------------------------------------------------- 🌐 Translate (one story, in English)
+
+    /** The story's paragraphs as shown: bullet points in the public version, plain paragraphs otherwise. */
+    private static String bodyText(List<String> p) {
+        if (!BuildConfig.SAFE) return String.join("\n\n", p);
+        StringBuilder sb = new StringBuilder();
+        for (String s : p) sb.append(sb.length() > 0 ? "\n\n" : "").append("●  ").append(s);
+        return sb.toString();
+    }
+
+    private void showTranslate() {
+        if (translating) translateBtn.setText("🌐  Translating…  ·  ਅਨੁਵਾਦ ਹੋ ਰਿਹਾ ਹੈ");
+        else if (showingEn) translateBtn.setText("ਪੰਜਾਬੀ ਵਿੱਚ ਪੜ੍ਹੋ  ·  Show original Punjabi");
+        else translateBtn.setText("🌐  Translate to English");
+        translateBtn.setEnabled(!translating);
+        translateBtn.setBackgroundResource(showingEn ? R.drawable.card_bg_read : R.drawable.btn_outline);
+        translateBtn.setTextSize(19 * Math.min(Ui.scale(this), 1.2f));
+    }
+
+    /** Punjabi ⇄ English for this story; the voice follows (English voice for the English text). */
+    private void toggleEnglish() {
+        if (translating) return;
+        stopSpeaking();
+        if (showingEn) { show(false); return; }
+        if (enParas != null) { show(true); return; }
+        translating = true;
+        showTranslate();
+        final List<String> pa = new ArrayList<>(paParas);
+        new Thread(() -> {
+            String[] head = EnglishNews.now(this, item);              // headline + summary, kept once made
+            List<String> b;
+            if (BuildConfig.SAFE) b = pa.isEmpty() ? null : EnglishNews.lines(pa); // key points only
+            else b = EnglishNews.body(this, item);                    // whole story, kept once made
+            if (b == null || b.isEmpty() || stillPunjabi(b)) {        // no text to translate: the summary will do
+                b = new ArrayList<>();
+                if (head[1] != null && !head[1].trim().isEmpty()) b.add(head[1]);
+            }
+            boolean ok = !stillPunjabi(java.util.Collections.singletonList(head[0])) && !stillPunjabi(b);
+            final List<String> out = b;
+            main.post(() -> {
+                if (isFinishing()) return;
+                translating = false;
+                if (!ok) {
+                    showTranslate();
+                    android.widget.Toast.makeText(this, "Couldn't translate right now. Check the internet and try again.",
+                            android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                enTitle = head[0];
+                enParas = out;
+                show(true);
+            });
+        }, "translate").start();
+    }
+
+    /** True when the text is still mostly Gurmukhi (translation failed and the Punjabi came back). */
+    private static boolean stillPunjabi(List<String> texts) {
+        int g = 0, letters = 0;
+        for (String t : texts) {
+            if (t == null) continue;
+            for (int i = 0; i < t.length(); i++) {
+                char ch = t.charAt(i);
+                if (ch >= 0x0A00 && ch <= 0x0A7F) { g++; letters++; }
+                else if (Character.isLetter(ch)) letters++;
+            }
+        }
+        return letters == 0 || g * 2 > letters;
+    }
+
+    private void show(boolean en) {
+        stopSpeaking(); // the user may have pressed listen while the translation was coming
+        showingEn = en;
+        clearMark();
+        findViewById(R.id.aiResult).setVisibility(View.GONE); // the summary was in the other language
+        headline.setText(en ? enTitle : item.title);
+        String m = item.source + "  ·  " + Ui.ago(item.time);
+        if (en) m += "\nTranslated from Punjabi by Google Translate · may contain mistakes";
+        else if (item.english) m += "\n" + getString(R.string.translated);
+        meta.setText(m);
+        List<String> p = en ? enParas : paParas;
+        if (p != null && !p.isEmpty()) { paras = p; body.setText(bodyText(p)); }
+        else { paras = new ArrayList<>(); body.setText(item.summary); }
+        showTranslate();
+        // the voice in the language now on screen
+        if (tts != null) { tts.shutdown(); tts = null; }
+        ttsReady = false;
+        audio.setVisibility(View.GONE);
+        findViewById(R.id.voice).setVisibility(View.GONE);
+        initTts();
+        scroll.smoothScrollTo(0, 0);
     }
 
     // ---------------------------------------------------------------- summary on demand, likes
@@ -164,7 +280,9 @@ public class ArticleActivity extends Activity {
         new Thread(() -> {
             NewsRepository repo = NewsRepository.get(this);
             repo.body(item); // makes sure the text is saved
-            List<String> pts = Ui.en ? EnglishNews.lines(repo.keyPoints(item)) : repo.keyPoints(item);
+            List<String> pts = english() && item.english
+                    ? Summarizer.keyPointsEn(EnglishNews.title(item), EnglishNews.body(this, item), 3) // an English paper: its own English
+                    : english() ? EnglishNews.lines(repo.keyPoints(item)) : repo.keyPoints(item);
             main.post(() -> {
                 if (isFinishing()) return;
                 plain.setEnabled(true);
@@ -227,6 +345,10 @@ public class ArticleActivity extends Activity {
 
     private void applySize() {
         float s = Ui.scale(this);
+        if (android.os.Build.VERSION.SDK_INT >= 26) { // paragraphs set straight on both sides, like a newspaper
+            body.setJustificationMode(android.text.Layout.JUSTIFICATION_MODE_INTER_WORD);
+            ((TextView) findViewById(R.id.aiResult)).setJustificationMode(android.text.Layout.JUSTIFICATION_MODE_INTER_WORD);
+        }
         headline.setTextSize(26 * s);
         meta.setTextSize(16 * s);
         body.setTextSize(21 * s);
@@ -263,7 +385,7 @@ public class ArticleActivity extends Activity {
 
     private void initTts() {
         final Tts[] made = new Tts[1];
-        made[0] = Tts.create(this, ok -> main.post(() -> {
+        made[0] = Tts.create(this, english(), ok -> main.post(() -> {
             if (made[0] != tts || !ok || isFinishing()) return; // keep the listen buttons hidden
             tts.setRate(RATES[rateIndex()]);
             tts.setListener(new UtteranceProgressListener() {
@@ -284,7 +406,7 @@ public class ArticleActivity extends Activity {
             ttsReady = true;
             main.post(this::carryOn);
             audio.setVisibility(View.VISIBLE);
-            findViewById(R.id.voice).setVisibility(View.VISIBLE);
+            findViewById(R.id.voice).setVisibility(showingEn ? View.GONE : View.VISIBLE); // voice choice: Punjabi only
             if (BuildConfig.DEBUG && MainActivity.autoplayArticle) { // testing from a computer: "--ei article N"
                 MainActivity.autoplayArticle = false;
                 main.postDelayed(this::speak, 3000);
@@ -304,7 +426,8 @@ public class ArticleActivity extends Activity {
     private void speakSample() {
         if (!ttsReady) return;
         generation++;
-        tts.speak(Ui.L("ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ। ਇਹ ਆਵਾਜ਼ ") + (VoicePicker.choice(this) + 1) + Ui.L(" ਹੈ।"), Tts.FLUSH, "sample");
+        boolean en = showingEn || !NewsRepository.hasGurmukhi(item.title);
+        tts.speak((en ? "Hello. This is voice " : "ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ। ਇਹ ਆਵਾਜ਼ ") + (VoicePicker.choice(this, en) + 1) + (en ? "." : " ਹੈ।"), Tts.FLUSH, "sample");
     }
 
     private boolean bodyReady;
@@ -324,7 +447,7 @@ public class ArticleActivity extends Activity {
         if (!ttsReady) return;
         chunks.clear();
         List<String> parts = new ArrayList<>();
-        parts.add(Ui.en ? EnglishNews.title(item) : Speech.spokenTitle(item.title));
+        parts.add(showingEn && enTitle != null ? enTitle : Ui.en ? EnglishNews.title(item) : Speech.spokenTitle(item.title));
         if (paras.isEmpty()) parts.add(item.summary); else parts.addAll(paras);
         int max = tts.maxInput();
         chStart.clear(); chEnd.clear(); chTitle.clear();
@@ -336,9 +459,9 @@ public class ArticleActivity extends Activity {
             // where this part is on the screen (part 0 is the headline)
             int at = -1;
             if (pi > 0) { at = shown.indexOf(c, searchFrom); if (at >= 0) searchFrom = at + c.length(); }
-            if (!Ui.en) c = Speech.forSpeech(c); // English abbreviations and symbols said the Punjabi way
+            if (NewsRepository.hasGurmukhi(c)) c = Speech.forSpeech(c); // Punjabi: English abbreviations said the Punjabi way
             // one sentence per chunk: natural pauses, and little to repeat if the engine can't report words
-            String ends = Ui.en ? "(?<=[।?!.])\\s+" : "(?<=[।?!])\\s+";
+            String ends = english() ? "(?<=[।?!.])\\s+" : "(?<=[।?!])\\s+";
             String[] spoken = c.split(ends);
             String[] seen = at >= 0 ? parts.get(pi).split(ends) : null;
             boolean exact = seen != null && seen.length == spoken.length; // same sentences on screen as spoken
@@ -442,7 +565,9 @@ public class ArticleActivity extends Activity {
 
     private void clearMark() {
         spannable(body).removeSpan(markBody);
+        spannable(body).removeSpan(inkBody);
         spannable(headline).removeSpan(markHead);
+        spannable(headline).removeSpan(inkHead);
     }
 
     /** The voice has started on chunk c: mark its sentence, and bring it into view. */
@@ -452,10 +577,14 @@ public class ArticleActivity extends Activity {
         if (chTitle.get(c)) {
             android.text.Spannable sp = spannable(headline);
             sp.setSpan(markHead, 0, sp.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sp.setSpan(inkHead, 0, sp.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         } else if (chStart.get(c) >= 0 && chEnd.get(c) > chStart.get(c)) {
             android.text.Spannable sp = spannable(body);
             int a = Math.min(chStart.get(c), sp.length()), b = Math.min(chEnd.get(c), sp.length());
-            if (b > a) sp.setSpan(markBody, a, b, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (b > a) {
+                sp.setSpan(markBody, a, b, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sp.setSpan(inkBody, a, b, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
         }
         followTo(c);
     }

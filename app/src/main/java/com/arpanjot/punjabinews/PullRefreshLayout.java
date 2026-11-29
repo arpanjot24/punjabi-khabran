@@ -31,8 +31,8 @@ public class PullRefreshLayout extends LinearLayout {
         header = new TextView(c);
         header.setGravity(Gravity.CENTER);
         header.setTextSize(19);
-        header.setTextColor(0xFF333333);
-        header.setBackgroundColor(0xFFFFF3E8);
+        header.setTextColor(getContext().getColor(R.color.pull_text));
+        header.setBackgroundColor(getContext().getColor(R.color.pull_bg));
         addView(header, 0, new LayoutParams(LayoutParams.MATCH_PARENT, 0));
     }
 

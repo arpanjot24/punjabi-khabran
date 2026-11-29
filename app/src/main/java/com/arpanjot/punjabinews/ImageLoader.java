@@ -40,12 +40,20 @@ final class ImageLoader {
         return new File(dir, Integer.toHexString(url.hashCode()) + "_" + url.length());
     }
 
+    /** Views waiting for a picture that is already being fetched (one download per picture, however many ask). */
+    private final java.util.Map<String, java.util.List<Object[]>> waiting = new java.util.HashMap<>();
+
     void load(ImageView view, String url, Runnable onMissing) {
         view.setTag(url);
         if (url == null || url.isEmpty()) { view.setImageDrawable(null); if (onMissing != null) onMissing.run(); return; }
         Bitmap cached = mem.get(url);
-        if (cached != null) { view.setImageBitmap(cached); return; }
+        if (cached != null) { view.animate().cancel(); view.setAlpha(1f); view.setImageBitmap(cached); return; }
         view.setImageDrawable(null);
+        java.util.List<Object[]> list = waiting.get(url); // main thread only
+        if (list != null) { list.add(new Object[]{view, onMissing}); return; }
+        list = new java.util.ArrayList<>();
+        list.add(new Object[]{view, onMissing});
+        waiting.put(url, list);
         int target = Math.min(900, view.getResources().getDisplayMetrics().widthPixels);
         pool.execute(() -> {
             Bitmap b = null;
@@ -68,9 +76,17 @@ final class ImageLoader {
             final Bitmap bmp = b;
             if (bmp != null) mem.put(url, bmp);
             main.post(() -> {
-                if (!url.equals(view.getTag())) return;
-                if (bmp != null) view.setImageBitmap(bmp);
-                else if (onMissing != null) onMissing.run();
+                java.util.List<Object[]> who = waiting.remove(url);
+                if (who == null) return;
+                for (Object[] w : who) {
+                    ImageView v = (ImageView) w[0];
+                    if (!url.equals(v.getTag())) continue; // the card shows another story now
+                    if (bmp != null) {
+                        v.setImageBitmap(bmp);
+                        v.setAlpha(0f);
+                        v.animate().alpha(1f).setDuration(180).start(); // a soft fade instead of a jump
+                    } else if (w[1] != null) ((Runnable) w[1]).run();
+                }
             });
         });
     }

@@ -101,6 +101,24 @@ final class NewsRepository {
             new Source("ਹਿੰਦੁਸਤਾਨ ਟਾਈਮਜ਼", "https://www.hindustantimes.com/feeds/rss/cities/chandigarh-news/rssfeed.xml", Kind.RSS, CAT_PUNJAB, 5, 5, true),
     };
 
+    /** English mode only: India's main English papers and channels, used in their own English. */
+    private static final Source[] EN_SOURCES = {
+            new Source("Times of India", "https://timesofindia.indiatimes.com/rssfeedstopstories.cms", Kind.RSS, 0, 25, 8, true),
+            new Source("Times of India", "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms", Kind.RSS, CAT_DESH, 15, 0, true),
+            new Source("Times of India", "https://timesofindia.indiatimes.com/rssfeeds/296589292.cms", Kind.RSS, CAT_DUNIYA, 10, 0, true),
+            new Source("Times of India", "https://timesofindia.indiatimes.com/rssfeeds/-2128816762.cms", Kind.RSS, CAT_PUNJAB, 15, 4, true),
+            new Source("Times of India", "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms", Kind.RSS, CAT_KHED, 8, 0, true),
+            new Source("Hindustan Times", "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml", Kind.RSS, CAT_DESH, 15, 4, true),
+            new Source("Hindustan Times", "https://www.hindustantimes.com/feeds/rss/world-news/rssfeed.xml", Kind.RSS, CAT_DUNIYA, 10, 0, true),
+            new Source("The Indian Express", "https://indianexpress.com/section/cities/chandigarh/feed/", Kind.RSS, CAT_PUNJAB, 15, 4, true),
+            new Source("The Indian Express", "https://indianexpress.com/section/cities/ludhiana/feed/", Kind.RSS, CAT_PUNJAB, 10, 0, true),
+            new Source("NDTV", "https://feeds.feedburner.com/ndtvnews-top-stories", Kind.RSS, 0, 15, 5, true),
+            new Source("NDTV", "https://feeds.feedburner.com/ndtvnews-india-news", Kind.RSS, CAT_DESH, 10, 0, true),
+            new Source("India Today", "https://www.indiatoday.in/rss/home", Kind.RSS, 0, 20, 5, true),
+            new Source("Scroll", "https://feeds.feedburner.com/ScrollinArticles.rss", Kind.RSS, CAT_DESH, 8, 2, true),
+            new Source("Mint", "https://www.livemint.com/rss/news", Kind.RSS, CAT_DESH, 8, 0, true),
+    };
+
     private static final Pattern PUNJAB_WORDS = Pattern.compile(
             "\\b(Punjab|Amritsar|Ludhiana|Jalandhar|Patiala|Bathinda|Mohali|Sikh|SGPC|Akal Takht|Bhagwant Mann|Badal|"
                     + "Ferozepur|Firozpur|Moga|Sangrur|Hoshiarpur|Gurdaspur|Pathankot|Kapurthala|Faridkot|Muktsar|Barnala|"
@@ -129,8 +147,16 @@ final class NewsRepository {
     long lastFetch() { return cacheFile.exists() ? cacheFile.lastModified() : 0; }
 
     /** Cached news (works offline). */
+    /** The stories for the app's language: in Punjabi mode, none left untranslated (English mode's English-only papers). */
+    private static List<NewsItem> forLang(List<NewsItem> l) {
+        if (Ui.en) return new ArrayList<>(l);
+        List<NewsItem> out = new ArrayList<>();
+        for (NewsItem n : l) if (!n.english || hasGurmukhi(n.title)) out.add(n);
+        return out;
+    }
+
     synchronized List<NewsItem> cached() {
-        if (items != null) return new ArrayList<>(items);
+        if (items != null) return forLang(items);
         items = new ArrayList<>();
         try {
             if (cacheFile.exists()) {
@@ -142,7 +168,7 @@ final class NewsRepository {
         String[] archived = new File(ctx.getFilesDir(), "archive").list();
         if (archived == null || archived.length == 0) Archive.save(ctx, items);
         items = prune(items);
-        return new ArrayList<>(items);
+        return forLang(items);
     }
 
     /** Downloads all sources, merges with the cache and saves. Throws if nothing could be loaded. */
@@ -152,7 +178,9 @@ final class NewsRepository {
 
         ExecutorService pool = Executors.newFixedThreadPool(6);
         List<Future<List<NewsItem>>> jobs = new ArrayList<>();
-        for (Source s : SOURCES) jobs.add(pool.submit(() -> {
+        List<Source> sources = new ArrayList<>(java.util.Arrays.asList(SOURCES));
+        if (Ui.en) sources.addAll(java.util.Arrays.asList(EN_SOURCES)); // English mode: the main English papers too
+        for (Source s : sources) jobs.add(pool.submit(() -> {
             long t0 = System.currentTimeMillis();
             try {
                 List<NewsItem> got = load(s, old);
@@ -198,7 +226,7 @@ final class NewsRepository {
         }
         try { Archive.save(ctx, all); } catch (Exception ignored) { }
         pruneBodies();
-        return new ArrayList<>(all);
+        return forLang(all);
     }
 
     synchronized void save() { if (items != null) save(items); }
@@ -239,13 +267,15 @@ final class NewsRepository {
                     n.enSummary = o.enSummary != null ? o.enSummary : n.summary;
                     n.title = o.title; n.summary = o.summary;
                 } else {
-                    if (!Translator.anyAvailable()) continue; // translators asked us to slow down: try again later
                     n.enTitle = n.title; n.enSummary = n.summary; // the paper's own English (English mode)
+                    if (Ui.en) { done.add(n); continue; } // English mode: no Punjabi needed
+                    // English mode shows the paper's own English: the story stays even when the Punjabi can't be made
+                    if (!Translator.anyAvailable()) { if (Ui.en) done.add(n); continue; }
                     try {
                         List<String> tr = Translator.toPunjabi(java.util.Arrays.asList(n.title, n.summary)); // one request
                         n.title = tr.get(0);
                         n.summary = tr.get(1);
-                    } catch (Exception e) { continue; } // skip if translation fails
+                    } catch (Exception e) { if (Ui.en) done.add(n); continue; } // Punjabi mode: skip, try again later
                 }
                 done.add(n);
             }
@@ -645,6 +675,7 @@ final class NewsRepository {
      * which sitemap stories don't have until their page is read. Returns an empty list if not found.
      */
     List<String> body(NewsItem n) {
+        if (Ui.en && n.english) return EnglishNews.body(appCtx(), n); // English mode: the paper's own English text
         List<String> cached = readBody(n.id);
         if (cached != null && (n.detailed || !cached.isEmpty())) return cached;
         List<String> paras = new ArrayList<>();

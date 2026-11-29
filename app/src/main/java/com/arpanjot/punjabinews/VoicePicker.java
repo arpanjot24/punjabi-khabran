@@ -19,6 +19,62 @@ final class VoicePicker {
     static final String[] FAMILIES = {"pa-in-x-pac", "pa-in-x-pad", "pa-in-x-pae", "pa-in-x-pag"};
     static final float PITCH = 0.95f;
 
+    // ---------------------------------------------------------------- English voices (English mode)
+
+    /** How many Indian English voices this phone has (known after the first look). */
+    private static volatile int enCount = 4;
+
+    /** The phone's Indian English voice families ("en-in-x-ene", …), each once, in a fixed order. */
+    private static java.util.List<String> englishFamilies(TextToSpeech tts) {
+        java.util.TreeSet<String> fam = new java.util.TreeSet<>();
+        try {
+            for (Voice v : tts.getVoices()) {
+                java.util.Locale l = v.getLocale();
+                if (l == null || !"en".equals(l.getLanguage()) || !"IN".equalsIgnoreCase(l.getCountry())) continue;
+                if (v.getFeatures() != null && v.getFeatures().contains("notInstalled") && !v.isNetworkConnectionRequired()) continue;
+                fam.add(v.getName().replaceAll("-(network|local)$", ""));
+            }
+        } catch (Exception ignored) { }
+        java.util.List<String> out = new java.util.ArrayList<>(fam);
+        if (!out.isEmpty()) enCount = out.size();
+        return out;
+    }
+
+    /** Sets the chosen Indian English voice: Google's online version when there is internet (it sounds most natural). */
+    static void applyEnglish(Context c, TextToSpeech tts) {
+        try {
+            tts.setPitch(1.0f);
+            java.util.List<String> fam = englishFamilies(tts);
+            if (fam.isEmpty()) return; // the engine's default English voice
+            String family = fam.get(Math.min(fam.size() - 1, Math.max(0, choice(c, true))));
+            boolean online = online(c);
+            Voice net = null, local = null, any = null;
+            for (Voice v : tts.getVoices()) {
+                String n = v.getName();
+                if (!n.startsWith(family)) continue;
+                if (n.endsWith("-network")) net = v; else if (n.endsWith("-local")) local = v; else any = v;
+            }
+            Voice pick = online && net != null ? net : local != null ? local : any != null ? any : net;
+            if (pick != null) tts.setVoice(pick);
+        } catch (Exception ignored) { }
+    }
+
+    /** The chosen voice number (from 0) of English or Punjabi. */
+    static int choice(Context c, boolean english) {
+        if (english && !Ui.prefs(c).getBoolean("voiceEn5", false)) // English voice 5 became the default (set once for all)
+            Ui.prefs(c).edit().putInt("voiceEn", 4).putBoolean("voiceEn5", true).apply();
+        return english ? Math.max(0, Math.min(enCount - 1, Ui.prefs(c).getInt("voiceEn", 4))) : choice(c);
+    }
+
+    /** Moves to the next English or Punjabi voice; returns its number (from 1). */
+    static int next(Context c, boolean english) {
+        if (!english) return next(c);
+        int i = (choice(c, true) + 1) % Math.max(1, enCount);
+        Ui.prefs(c).edit().putInt("voiceEn", i).apply();
+        return i + 1;
+    }
+
+    /** The chosen Punjabi voice (voice 2 unless another was chosen). */
     static int choice(Context c) {
         if (!Ui.prefs(c).getBoolean("voice2", false)) // voice 2 became the default (and was set once for all)
             Ui.prefs(c).edit().putInt("voice", 1).putBoolean("voice2", true).apply();

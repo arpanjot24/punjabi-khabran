@@ -224,6 +224,13 @@ public class MainActivity extends Activity {
         buildTabs();
         pull.setListener(this::refresh);
         findViewById(R.id.settings).setOnClickListener(v -> SettingsDialog.show(this));
+        // 🌐 one tap between ਪੰਜਾਬੀ and English (the same switch as ⚙ → Language)
+        TextView lang = findViewById(R.id.langButton);
+        lang.setText(Ui.en ? "ਪੰਜਾਬੀ" : "🌐 English");
+        lang.setOnClickListener(v -> {
+            android.widget.Toast.makeText(this, Ui.en ? "ਪੰਜਾਬੀ…" : "Switching to English…", android.widget.Toast.LENGTH_SHORT).show();
+            v.postDelayed(() -> Ui.setLang(this, !Ui.en), 350);
+        });
         TextView tvb = findViewById(R.id.tvButton);
         if (BuildConfig.SAFE) tvb.setVisibility(View.GONE);
         else { Ui.icons(tvb, tabletCards() ? Ui.L("📺 ਟੀਵੀ") : "📺"); tvb.setOnClickListener(v -> openTv()); }
@@ -268,8 +275,8 @@ public class MainActivity extends Activity {
         // a touch while the list is still sliding is a scroll, not a tap
         if (scrolling) return;
         List<String> summary = new ArrayList<>();
-        List<String> pts = Ui.en ? null : repo.keyPoints(n);
-        if (Ui.en) { String es = EnglishNews.summary(n); if (es != null && !es.isEmpty()) summary.add(es); }
+        List<String> pts = Ui.en ? (n.english ? EnglishNews.enPoints(this, n) : EnglishNews.points(n, repo.keyPoints(n))) : repo.keyPoints(n);
+        if (Ui.en) { if (pts != null) summary.addAll(pts); else { String es = EnglishNews.summary(n); if (es != null && !es.isEmpty()) summary.add(es); } }
         else if (pts != null) summary.addAll(pts);
         else if (n.summary != null && !n.summary.isEmpty()) summary.add(n.summary);
         if (Ui.en) { // English: headline, then summary
@@ -371,18 +378,18 @@ public class MainActivity extends Activity {
         TextView t = v.findViewById(R.id.title), m = v.findViewById(R.id.meta), dot = v.findViewById(R.id.dot);
         boolean read = Ui.isRead(this, n.id);
         boolean now = n.id.equals(speaker.bulletinStory());
-        if (now) v.setBackgroundColor(0xFFFFE9D6);
+        if (now) v.setBackgroundColor(getColor(R.color.now_playing));
         else v.setBackgroundResource(android.R.drawable.list_selector_background);
         t.setText(EnglishNews.title(n));
         t.setTextSize(19 * scale);
         Ui.face(t, read && !now ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
         Ui.icons(dot, now ? "🔊" : h.no + ".");
-        dot.setTextColor(read ? 0xFF2E7D32 : getColor(R.color.accent));
+        dot.setTextColor(getColor(read ? R.color.green : R.color.accent));
         Ui.face(dot, android.graphics.Typeface.BOLD);
         dot.setTextSize(17 * scale);
         String kind = Importance.kindLabel(n); // Ui.L("ਬਿਆਨ") (one side's statement) or Ui.L("ਵਿਚਾਰ") (analysis), shown as such
-        String meta = (kind != null ? kind + "  ·  " : "") + n.source + "  ·  " + Ui.ago(n.time);
-        if (Ui.en != n.english) meta += "  ·  " + getString(R.string.translated);
+        String meta = (kind != null ? kind + "  ·  " : "") + Ui.L(n.source) + "  ·  " + Ui.ago(n.time);
+        if (!Ui.en && n.english) meta += "  ·  " + getString(R.string.translated);
         if (!h.more.isEmpty()) meta += "  ·  +" + h.more.size() + Ui.L(" ਹੋਰ ਅਖ਼ਬਾਰ");
         m.setText(meta);
         m.setTextSize(14 * scale);
@@ -513,7 +520,7 @@ public class MainActivity extends Activity {
             // everything today has been heard or read: say so instead of repeating it
             Ui.icons(b, Ui.L("✓  ਅੱਜ ਦੀਆਂ ਸਾਰੀਆਂ ਖ਼ਬਰਾਂ ਸੁਣ ਲਈਆਂ\nਨਵੀਆਂ ਖ਼ਬਰਾਂ ਆਉਣ ਤੇ ਖ਼ਬਰਨਾਮਾ ਫਿਰ ਬਣੇਗਾ"));
             b.setBackgroundResource(R.drawable.btn_outline);
-            b.setTextColor(0xFF2E7D32);
+            b.setTextColor(getColor(R.color.green));
         } else if (on) {
             String where = no != null ? Ui.L("  ·  ਖ਼ਬਰ ") + no + " / " + playingNo.size() : "";
             Ui.icons(b, (speaker.isPaused() ? Ui.L("⏸  ਰੁਕਿਆ ਹੋਇਆ") : Ui.L("⏹  ਖ਼ਬਰਨਾਮਾ ਬੰਦ ਕਰੋ")) + where);
@@ -753,8 +760,11 @@ public class MainActivity extends Activity {
                         anyPart = true;
                     }
                     // no "ਖ਼ਬਰ 3" before each story: it sounds mechanical
-                    say.add(Speech.slow(Ui.en ? EnglishNews.now(MainActivity.this, n)[0] : Speech.spokenTitle(n.title)));
-                    List<String> g = Ui.en ? EnglishNews.lines(gist(n, points)) : gist(n, points);
+                    // each story in its own language (the voice follows: Punjabi voice, English voice)
+                    String t0 = EnglishNews.title(n);
+                    String head = NewsRepository.hasGurmukhi(t0) ? Speech.spokenTitle(t0) : t0;
+                    say.add(Speech.slow(head));
+                    List<String> g = Ui.en && n.english ? englishGist(n, points) : gist(n, points);
                     for (String p : g) { say.add(Speech.pause(350)); say.add(p); }
                     say.add(Speech.pause(900));
                     return new Speaker.Item(n.id, say);
@@ -816,6 +826,18 @@ public class MainActivity extends Activity {
                 p = p.substring(0, Math.max(80, cut)).trim() + "।";
             }
             out.add(p);
+        }
+        return out;
+    }
+
+    /** An English paper's story for the bulletin: its key sentences, or the first of its own summary. */
+    private List<String> englishGist(NewsItem n, int max) {
+        List<String> pts = EnglishNews.enPoints(this, n);
+        List<String> out = new ArrayList<>();
+        if (pts != null) for (String p : pts) { if (out.size() >= max) break; out.add(p); }
+        if (out.isEmpty()) {
+            String s = EnglishNews.summary(n);
+            if (s != null && !s.isEmpty()) out.add(s.split("(?<=[.?!])\\s+")[0]);
         }
         return out;
     }
@@ -927,7 +949,7 @@ public class MainActivity extends Activity {
             t.setPadding((int) ((big ? 18 : 13) * d), 0, (int) ((big ? 18 : 13) * d), 0);
             boolean on = i == tab;
             t.setBackgroundResource(on ? R.drawable.tab_on : R.drawable.tab_off);
-            t.setTextColor(on ? 0xFFFFFFFF : 0xFF000000);
+            t.setTextColor(on ? 0xFFFFFFFF : getColor(R.color.text));
             Ui.face(t, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) ((big ? 48 : 40) * d));
             lp.setMarginEnd((int) ((big ? 8 : 6) * d));
@@ -1319,7 +1341,7 @@ public class MainActivity extends Activity {
         }
         Debates.Ep e = r.e;
         TextView h = v.findViewById(R.id.headline), s = v.findViewById(R.id.summary), m = v.findViewById(R.id.meta);
-        h.setText(e.title);
+        h.setText(Ui.en ? EnglishNews.title(r.n) : e.title);
         h.setTextSize(20 * scale);
         s.setText(e.show.show + (e.length().isEmpty() ? "" : "  ·  " + e.length()) + "  ·  " + e.show.hours());
         s.setTextSize(16 * scale);
@@ -1518,6 +1540,13 @@ public class MainActivity extends Activity {
         controls(v, null, null);
         TextView b = v.findViewById(R.id.play);
         String title = PtvVideo.title(this);
+        if (Ui.en && title != null && NewsRepository.hasGurmukhi(title)) { // Punjab Television's title in English too
+            NewsItem t = new NewsItem();
+            t.id = "ptv:" + PtvVideo.id(this);
+            t.title = title;
+            t.summary = "";
+            title = EnglishNews.title(t);
+        }
         v.setVisibility(title == null ? View.GONE : View.VISIBLE);
         b.setVisibility(title == null ? View.GONE : View.VISIBLE);
         if (title == null) return v;
@@ -1710,8 +1739,9 @@ public class MainActivity extends Activity {
             h.setText(EnglishNews.title(n));
             h.setTextSize(22 * scale);
             s.setTextSize(18.5f * scale);
-            List<String> pts = Ui.en ? null : repo.keyPoints(n); // (English mode: the summary)
-            if (Ui.en && EnglishNews.summary(n) != null && !EnglishNews.summary(n).isEmpty()) { s.setText(EnglishNews.summary(n)); s.setVisibility(View.VISIBLE); }
+            // English mode: a Punjabi paper's key points in English (its summary until they come); an English paper's own summary
+            List<String> pts = Ui.en ? (n.english ? EnglishNews.enPoints(MainActivity.this, n) : EnglishNews.points(n, repo.keyPoints(n))) : repo.keyPoints(n);
+            if (Ui.en && pts == null && EnglishNews.summary(n) != null && !EnglishNews.summary(n).isEmpty()) { s.setText(EnglishNews.summary(n)); s.setVisibility(View.VISIBLE); }
             else if (pts != null) { s.setText(bullets(pts, s)); s.setVisibility(View.VISIBLE); }
             else if (n.summary != null && !n.summary.isEmpty()) { s.setText(n.summary); s.setVisibility(View.VISIBLE); }
             else if (!n.detailed) { s.setText(R.string.loading_full); s.setVisibility(View.VISIBLE); }
@@ -1722,7 +1752,7 @@ public class MainActivity extends Activity {
             String kind = Importance.kindLabel(n);
             String meta = (kind != null ? kind + "  ·  " : "") + Ui.ago(n.time)
                     + (Likes.forYou(n) ? Ui.L("  ·  ਤੁਹਾਡੀ ਪਸੰਦ") : "");
-            if (Ui.en != n.english) meta += "\n" + getString(R.string.translated);
+            if (!Ui.en && n.english) meta += "\n" + getString(R.string.translated); // (English mode: said on the story page)
             m.setTextSize(15 * scale);
             badge.setText(Ui.L(n.source));
 
@@ -1738,7 +1768,7 @@ public class MainActivity extends Activity {
                 ImageLoader.get(MainActivity.this).load(img, n.image, () -> img.setImageDrawable(null));
             }
             // without a picture, the source name moves to the bottom line
-            m.setText(box.getVisibility() == View.GONE ? n.source + "  ·  " + meta : meta);
+            m.setText(box.getVisibility() == View.GONE ? Ui.L(n.source) + "  ·  " + meta : meta);
 
             // stories already opened: greyed out with a tick, but kept in the list
             boolean read = Ui.isRead(MainActivity.this, n.id);

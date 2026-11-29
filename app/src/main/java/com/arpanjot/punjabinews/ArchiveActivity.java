@@ -215,11 +215,11 @@ public class ArchiveActivity extends Activity {
             int no = 0;
             for (int k = 0; k <= i; k++) if (rows.get(k) instanceof NewsItem) no++;
             dot.setText(no + ".");
-            dot.setTextColor(read ? 0xFF2E7D32 : getColor(R.color.accent));
+            dot.setTextColor(getColor(read ? R.color.green : R.color.accent));
             t.setText(EnglishNews.title(n));
             t.setTextSize(19 * scale);
             Ui.face(t, read ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
-            String meta = n.source + "  ·  " + timeOf(n.time);
+            String meta = Ui.L(n.source) + "  ·  " + timeOf(n.time);
             if (n.english) meta += "  ·  " + getString(R.string.translated);
             m.setText(meta);
             m.setMaxLines(3);

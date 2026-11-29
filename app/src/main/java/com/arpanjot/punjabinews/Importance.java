@@ -45,7 +45,9 @@ final class Importance {
     static int credibility(String source) {
         String[] top = {"ਬੀਬੀਸੀ", "ਪੰਜਾਬੀ ਟ੍ਰਿਬਿਊਨ", "ਦ ਹਿੰਦੂ", "ਇੰਡੀਅਨ ਐਕਸਪ੍ਰੈੱਸ", "ਹਿੰਦੁਸਤਾਨ ਟਾਈਮਜ਼", "ਡੀਡਬਲਿਊ",
                 "ਅਲ ਜਜ਼ੀਰਾ", "ਮੋਂਗਾਬੇ", "ਸਾਇੰਸ ਡੇਲੀ"};
-        String[] mid = {"ਨਿਊਜ਼18", "ਜਗ ਬਾਣੀ", "ਪੀਟੀਸੀ", "ਟੀਵੀ9", "ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ"};
+        String[] mid = {"ਨਿਊਜ਼18", "ਜਗ ਬਾਣੀ", "ਪੀਟੀਸੀ", "ਟੀਵੀ9", "ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ", "NDTV", "India Today", "Scroll", "Mint"};
+        String[] topEn = {"Times of India", "Hindustan Times", "The Indian Express"};
+        for (String t : topEn) if (source.startsWith(t)) return 2;
         for (String t : top) if (source.startsWith(t)) return 2;
         for (String m : mid) if (source.startsWith(m)) return 1;
         return 0;
@@ -218,6 +220,14 @@ final class Importance {
      * war/unrest/neighbour/diaspora angle, and news from elsewhere in India with no national angle.
      */
     static int part(NewsItem n) {
+        if (english(n)) { // an English paper's story in English mode (its words are not in Punjabi): by its section
+            if (credibility(n.source) < 1 || (n.cats & NewsRepository.CAT_LEKH) != 0) return NONE;
+            if ((n.cats & NewsRepository.CAT_KHED) != 0) return SPORTS;
+            if ((n.cats & NewsRepository.CAT_VIGYAN) != 0) return SCIENCE;
+            if ((n.cats & NewsRepository.CAT_DUNIYA) != 0) return WORLD;
+            if ((n.cats & NewsRepository.CAT_PUNJAB) != 0) return PUNJAB_PART;
+            return DESH;
+        }
         if (credibility(n.source) < 1 || isFreebie(n) || isJunk(n) || isOtherStateLocal(n)) return NONE;
         if ((n.cats & NewsRepository.CAT_KHED) != 0) return SPORTS;
         if ((n.cats & NewsRepository.CAT_VIGYAN) != 0) return SCIENCE;
@@ -303,7 +313,11 @@ final class Importance {
      * a national matter. National-paper stories with no national angle are treated the same way
      * (their national sections are mostly state news).
      */
+    /** An English paper's story kept in English (English mode): the Punjabi word lists do not apply to it. */
+    static boolean english(NewsItem n) { return Ui.en && n.english && !NewsRepository.hasGurmukhi(n.title); }
+
     static boolean isOtherStateLocal(NewsItem n) {
+        if (english(n)) return false;
         if (isWorld(n) || (n.cats & (NewsRepository.CAT_KHED | NewsRepository.CAT_VIGYAN | NewsRepository.CAT_LEKH)) != 0) return false;
         String t = text(n), title = fold(n.title);
         if (PUNJAB.matcher(t).find()) return false;

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- dark mode: follows the phone's dark-theme setting -->
+    <color name="bg">#FF121212</color>
+    <color name="bar">#FF1C1C1C</color>
+    <color name="text">#FFF0F0F0</color>
+    <color name="text2">#FFD4D4D4</color>
+    <color name="meta">#FFAAAAAA</color>
+    <color name="accent">#FFD9622B</color>
+    <color name="line">#FF333333</color>
+
+    <color name="card">#FF1E1E1E</color>
+    <color name="card_stroke">#FF333333</color>
+    <color name="card_read">#FF172219</color>
+    <color name="card_read_stroke">#FF2F5E35</color>
+    <color name="pill_read">#FF1F3A22</color>
+    <color name="outline">#FFBDBDBD</color>
+    <color name="tab_stroke">#FF6E6E6E</color>
+    <color name="ripple">#33FFFFFF</color>
+    <color name="placeholder">#FF2A2A2A</color>
+    <color name="green">#FF6CC070</color>
+    <color name="now_playing">#FF3A2618</color>
+    <color name="pull_bg">#FF2A1E16</color>
+    <color name="pull_text">#FFDDDDDD</color>
+</resources>

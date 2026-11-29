@@ -79,7 +79,10 @@ public class NewsAlert extends JobService {
         if (best == null) return;
 
         String title = best.title, text = best.summary == null ? "" : best.summary;
-        if (Ui.en) { String[] e = EnglishNews.now(c, best); title = e[0]; text = e[1]; }
+        if (Ui.en) {
+            String[] e = EnglishNews.now(c, best);
+            title = e[0]; text = e[1]; // each story in its own language
+        }
         Bitmap pic = null;
         if (best.image == null) repo.body(best); // fills in the picture when the story page has one
         if (best.image != null) {

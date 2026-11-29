@@ -43,6 +43,60 @@ final class Summarizer {
 
     static List<String> keyPoints(String title, List<String> paras) { return keyPoints(title, paras, MAX_SENTENCES); }
 
+    // ---------------------------------------------------------------- English stories (English mode)
+
+    private static final Set<String> EN_STOP = new HashSet<>(java.util.Arrays.asList(("a an the of to in on for and or but is are was "
+            + "were be been has have had it its this that with as at by from will would said says he she they his her their "
+            + "not no who what when where which also more than after before over into about up out new").split(" ")));
+
+    /**
+     * The key sentences of an English story: early sentences that share the headline's words, carry numbers,
+     * and are of a readable length; up to {@code max}, in the story's order, no two saying the same thing.
+     */
+    static List<String> keyPointsEn(String title, List<String> paras, int max) {
+        List<String> out = new ArrayList<>();
+        if (paras == null) return out;
+        Set<String> tw = enWords(title);
+        List<String> sents = new ArrayList<>();
+        for (String p : paras)
+            for (String s : p.split("(?<=[.?!])\\s+(?=[A-Z0-9\"'‘“])")) sents.add(s.trim());
+        List<double[]> scored = new ArrayList<>();
+        for (int i = 0; i < sents.size() && i < 60; i++) {
+            String s = sents.get(i);
+            int wc = s.split("\\s+").length;
+            if (wc < 7 || wc > 45) continue;
+            if (s.toLowerCase(Locale.ROOT).startsWith("also read") || s.contains("Subscribe") || s.contains("©")) continue;
+            double sc = i == 0 ? 3 : i == 1 ? 2 : i < 6 ? 1 : 0;
+            Set<String> w = enWords(s);
+            int common = 0;
+            for (String x : w) if (tw.contains(x)) common++;
+            sc += Math.min(4, common) * 0.9;
+            if (s.matches(".*\\d.*")) sc += 0.6;
+            if (s.startsWith("\"") || s.startsWith("“")) sc -= 1.2;
+            if (wc > 32) sc -= 0.8;
+            scored.add(new double[]{i, sc});
+        }
+        scored.sort((a, b) -> Double.compare(b[1], a[1]));
+        List<Integer> chosen = new ArrayList<>();
+        for (double[] d : scored) {
+            if (chosen.size() >= max) break;
+            Set<String> w = enWords(sents.get((int) d[0]));
+            boolean same = false;
+            for (int c : chosen) if (overlap(enWords(sents.get(c)), w) > 0.55) same = true;
+            if (overlap(tw, w) > 0.8) same = true; // just repeats the headline
+            if (!same) chosen.add((int) d[0]);
+        }
+        Collections.sort(chosen);
+        for (int c : chosen) out.add(sents.get(c));
+        return out;
+    }
+
+    private static Set<String> enWords(String s) {
+        Set<String> w = new HashSet<>();
+        for (String t : s.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) if (t.length() > 2 && !EN_STOP.contains(t)) w.add(t);
+        return w;
+    }
+
     /** The same, with up to {@code max} sentences (the detailed ਖ਼ਬਰਨਾਮਾ goes deeper into each story). */
     static List<String> keyPoints(String title, List<String> paras, int max) {
         List<String> clean = new ArrayList<>();

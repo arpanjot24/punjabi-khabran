@@ -172,7 +172,7 @@ final class Speaker {
             if (t.startsWith(PAUSE) || t.equals("⟦tune⟧")) { out.add(t); continue; }
             boolean slow = t.startsWith(SLOW);
             String raw = slow ? t.substring(SLOW.length()) : t;
-            String body = Ui.en ? raw : Speech.forSpeech(raw); // (English mode: said as written)
+            String body = NewsRepository.hasGurmukhi(raw) ? Speech.forSpeech(raw) : raw; // English said as written
             for (String p : phrases(body)) if (!p.isEmpty()) out.add(slow ? SLOW + p : p);
         }
         return out;

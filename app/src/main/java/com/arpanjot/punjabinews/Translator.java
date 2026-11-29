@@ -98,7 +98,34 @@ final class Translator {
         return out;
     }
 
-    private static synchronized String englishChunk(String s) throws IOException {
+    /** Google first; if it has asked us to wait (or fails), the backup service for short texts. */
+    private static String englishChunk(String s) throws IOException {
+        if (!available()) return myMemoryEnglish(s);
+        try {
+            return googleEnglish(s);
+        } catch (IOException e) {
+            if (s.length() <= MYMEMORY_MAX && System.currentTimeMillis() >= backupBlockedUntil) return myMemoryEnglish(s);
+            throw e;
+        }
+    }
+
+    private static String myMemoryEnglish(String s) throws IOException {
+        if (s.length() <= MYMEMORY_MAX) return viaMyMemory(s, MYMEMORY_EN);
+        // longer: sentence by sentence within the backup's limit
+        StringBuilder out = new StringBuilder(), piece = new StringBuilder();
+        for (String sent : s.split("(?<=[।?!.])\\s+")) {
+            if (piece.length() + sent.length() + 1 > MYMEMORY_MAX && piece.length() > 0) {
+                out.append(viaMyMemory(piece.toString(), MYMEMORY_EN)).append(' ');
+                piece.setLength(0);
+            }
+            if (sent.length() > MYMEMORY_MAX) sent = sent.substring(0, MYMEMORY_MAX);
+            piece.append(piece.length() > 0 ? " " : "").append(sent);
+        }
+        if (piece.length() > 0) out.append(viaMyMemory(piece.toString(), MYMEMORY_EN));
+        return out.toString().trim();
+    }
+
+    private static synchronized String googleEnglish(String s) throws IOException {
         if (!available()) throw new IOException("translator asked us to wait");
         long wait = lastCall + GAP_MS - System.currentTimeMillis();
         if (wait > 0) try { Thread.sleep(wait); } catch (InterruptedException ignored) { }
@@ -126,15 +153,19 @@ final class Translator {
     // ---------------------------------------------------------------- backup: MyMemory (a separate public service)
 
     private static final String MYMEMORY = "https://api.mymemory.translated.net/get?langpair=en%7Cpa&q=";
+    private static final String MYMEMORY_EN = "https://api.mymemory.translated.net/get?langpair=pa%7Cen&q=";
     private static final int MYMEMORY_MAX = 480;            // its limit per request (characters)
     private static volatile long backupBlockedUntil;
 
     /** Short texts only (headlines and summaries); stops for 6 hours when its free daily allowance is used up. */
-    private static String viaMyMemory(String s) throws IOException {
+    private static String viaMyMemory(String s) throws IOException { return viaMyMemory(s, MYMEMORY); }
+
+    private static String viaMyMemory(String s, String base) throws IOException {
+        boolean toEnglish = base == MYMEMORY_EN;
         if (s.length() > MYMEMORY_MAX || System.currentTimeMillis() < backupBlockedUntil) throw new IOException("backup unavailable");
         String json;
         try {
-            json = Http.text(MYMEMORY + URLEncoder.encode(s, StandardCharsets.UTF_8.name()), 100_000);
+            json = Http.text(base + URLEncoder.encode(s, StandardCharsets.UTF_8.name()), 100_000);
         } catch (IOException e) {
             if (String.valueOf(e.getMessage()).contains("429")) backupBlockedUntil = System.currentTimeMillis() + 6 * 3600_000L;
             throw e;
@@ -146,7 +177,7 @@ final class Translator {
                 throw new IOException("backup allowance used up");
             }
             String r = o.getJSONObject("responseData").optString("translatedText");
-            if (!NewsRepository.hasGurmukhi(r)) throw new IOException("not translated");
+            if (toEnglish ? NewsRepository.hasGurmukhi(r) : !NewsRepository.hasGurmukhi(r)) throw new IOException("not translated");
             return r;
         } catch (org.json.JSONException e) {
             throw new IOException(e);

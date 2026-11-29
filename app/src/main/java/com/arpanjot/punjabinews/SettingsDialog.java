@@ -32,6 +32,15 @@ final class SettingsDialog {
         box.addView(choice(a, (Ui.en ? "  " : "✓ ") + "ਪੰਜਾਬੀ", "ਸਾਰੀ ਐਪ ਅਤੇ ਖ਼ਬਰਾਂ ਪੰਜਾਬੀ ਵਿੱਚ", !Ui.en, v -> { dlg[0].dismiss(); Ui.setLang(a, false); }));
         box.addView(choice(a, (Ui.en ? "✓ " : "  ") + "English", "The whole app and the news in English", Ui.en, v -> { dlg[0].dismiss(); Ui.setLang(a, true); }));
 
+        // default voices: one for Punjabi text, one for English text (tap: the next voice, with a short sample)
+        box.addView(heading(a, "ਆਵਾਜ਼ · Voice"));
+        box.addView(choice(a, "ਪੰਜਾਬੀ ਆਵਾਜ਼ · Punjabi voice  " + (VoicePicker.choice(a, false) + 1),
+                Ui.en ? "Tap for the next voice (you'll hear it)" : "ਅਗਲੀ ਆਵਾਜ਼ ਲਈ ਦਬਾਓ (ਸੁਣਾਈ ਦੇਵੇਗੀ)", false,
+                v -> { dlg[0].dismiss(); sample(a, false, VoicePicker.next(a, false)); show(a); }));
+        box.addView(choice(a, "ਅੰਗਰੇਜ਼ੀ ਆਵਾਜ਼ · English voice  " + (VoicePicker.choice(a, true) + 1),
+                Ui.en ? "Tap for the next voice (you'll hear it)" : "ਅਗਲੀ ਆਵਾਜ਼ ਲਈ ਦਬਾਓ (ਸੁਣਾਈ ਦੇਵੇਗੀ)", false,
+                v -> { dlg[0].dismiss(); sample(a, true, VoicePicker.next(a, true)); show(a); }));
+
         box.addView(heading(a, Ui.L("ਤੁਹਾਡੀ ਪਸੰਦ")));
         box.addView(choice(a, Ui.L("ਪਸੰਦ / ਨਾਪਸੰਦ ਭੁਲਾਓ"), Likes.any(a)
                 ? Ui.L("ਖ਼ਬਰਾਂ ਤੁਹਾਡੀ ਪਸੰਦ ਮੁਤਾਬਕ ਉੱਪਰ-ਹੇਠਾਂ ਹੋ ਰਹੀਆਂ ਹਨ। ਇਹ ਸਭ ਭੁਲਾ ਕੇ ਮੁੜ ਆਮ ਤਰਤੀਬ।")
@@ -82,6 +91,18 @@ final class SettingsDialog {
         Ui.face(t, Typeface.BOLD);
         t.setPadding(0, (int) (16 * a.getResources().getDisplayMetrics().density), 0, (int) (6 * a.getResources().getDisplayMetrics().density));
         return t;
+    }
+
+    private static Tts sampler;
+
+    /** Says a short sample in the newly chosen voice. */
+    private static void sample(Activity a, boolean english, int no) {
+        if (sampler != null) { try { sampler.shutdown(); } catch (Exception ignored) { } }
+        final Tts[] t = new Tts[1];
+        t[0] = sampler = Tts.create(a.getApplicationContext(), english, ok -> main.post(() -> {
+            if (!ok || t[0] != sampler) return;
+            t[0].speak(english ? "Hello. This is voice " + no + "." : "ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ। ਇਹ ਆਵਾਜ਼ " + no + " ਹੈ।", Tts.FLUSH, "sample");
+        }));
     }
 
     private static TextView choice(Activity a, String title, String sub, boolean on, android.view.View.OnClickListener click) {

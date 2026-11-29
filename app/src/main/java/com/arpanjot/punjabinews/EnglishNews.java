@@ -66,20 +66,28 @@ final class EnglishNews {
     }
 
     /** The headline to show: English in English mode (the Punjabi one until its translation arrives). */
+    // English mode shows each story in its own language: an English paper's in English, a Punjabi paper's in
+    // Punjabi (no translation). Translating is kept only for "🌐 Translate to English" on a story in Punjabi mode.
+
     static String title(NewsItem n) {
-        if (!Ui.en) return n.title;
-        String[] k = known(n);
-        if (k != null) return k[0];
-        want(n);
+        if (Ui.en && n.english && n.enTitle != null) return n.enTitle; // an English paper's own English
         return n.title;
     }
 
     static String summary(NewsItem n) {
-        if (!Ui.en) return n.summary;
-        String[] k = known(n);
-        if (k != null) return k[1];
-        want(n);
+        if (Ui.en && n.english && n.enSummary != null) return n.enSummary;
         return n.summary;
+    }
+
+    /** Shown in place of a Punjabi headline while its English is on the way. */
+    static final String WAIT = "⏳ Translating…";
+
+    /** English lines only (a line the translator returned still in Punjabi is left out). */
+    static List<String> englishOnly(List<String> l) {
+        if (l == null) return null;
+        List<String> out = new ArrayList<>();
+        for (String s : l) if (s != null && !NewsRepository.hasGurmukhi(s)) out.add(s);
+        return out;
     }
 
     /** True when the story is shown in English already. */
@@ -87,7 +95,7 @@ final class EnglishNews {
 
     /** Asks for the English of these stories (newest first), in the background. */
     static void prepare(Context c, List<NewsItem> items) {
-        if (!Ui.en) return;
+        if (Ui.en || !Ui.en) return; // English mode translates nothing (kept for the per-story translation)
         load(c);
         for (NewsItem n : items) want(n);
     }
@@ -99,13 +107,20 @@ final class EnglishNews {
         if (!working) { working = true; new Thread(EnglishNews::work, "english").start(); }
     }
 
+    /** Starts the translating again (after a failure) if stories are waiting. */
+    private static synchronized void kick() {
+        if (working || queue.isEmpty()) return;
+        working = true;
+        new Thread(EnglishNews::work, "english").start();
+    }
+
     private static void work() {
         while (true) {
             List<NewsItem> batch = new ArrayList<>();
             List<String> texts = new ArrayList<>();
             int chars = 0;
             synchronized (EnglishNews.class) {
-                while (!queue.isEmpty() && batch.size() < 15 && chars < 3200) {
+                while (!queue.isEmpty() && batch.size() < 25 && chars < 3800) {
                     NewsItem n = queue.remove(0);
                     if (cache.containsKey(n.id)) continue;
                     batch.add(n);
@@ -120,13 +135,18 @@ final class EnglishNews {
             try {
                 List<String> en = Translator.toEnglish(texts);
                 synchronized (EnglishNews.class) {
-                    for (int i = 0; i < batch.size(); i++) cache.put(batch.get(i).id, new String[]{en.get(2 * i), en.get(2 * i + 1)});
+                    for (int i = 0; i < batch.size(); i++) {
+                        String t = en.get(2 * i), s = en.get(2 * i + 1);
+                        if (NewsRepository.hasGurmukhi(t)) { queue.add(batch.get(i)); continue; } // not translated: later
+                        cache.put(batch.get(i).id, new String[]{t, NewsRepository.hasGurmukhi(s) ? "" : s});
+                    }
                 }
                 save();
                 main.post(() -> { if (onChange != null) onChange.run(); });
             } catch (Exception e) {
                 Ui.log("PNEnglish", "batch failed: " + e);
-                synchronized (EnglishNews.class) { working = false; queue.clear(); } // try again on the next look
+                synchronized (EnglishNews.class) { queue.addAll(0, batch); working = false; } // keep them, try again soon
+                main.postDelayed(EnglishNews::kick, 60_000);
                 return;
             }
         }
@@ -134,6 +154,7 @@ final class EnglishNews {
 
     /** The English of a story right now (for the bulletin, on its own thread): translated if needed. */
     static String[] now(Context c, NewsItem n) {
+        if (Ui.en) return new String[]{title(n), summary(n) == null ? "" : summary(n)}; // as it is, in its own language
         load(c);
         String[] k = known(n);
         if (k != null) return k;
@@ -148,14 +169,85 @@ final class EnglishNews {
 
     /** Short Punjabi texts (key points) in English, for the bulletin; the Punjabi ones if translation fails. */
     static List<String> lines(List<String> pa) {
-        if (pa == null || pa.isEmpty()) return pa;
-        try { return Translator.toEnglish(pa); } catch (Exception e) { return pa; }
+        if (Ui.en || pa == null || pa.isEmpty()) return pa; // English mode: Punjabi stays Punjabi
+        try { return englishOnly(Translator.toEnglish(pa)); } catch (Exception e) { return new ArrayList<>(); } // never the Punjabi
+    }
+
+    // ---------------------------------------------------------------- an English paper's key points
+
+    private static final Map<String, List<String>> enPoints = new java.util.HashMap<>();
+
+    /** An English paper's key points, from its English text once that is saved (no download here); null till then. */
+    static List<String> enPoints(Context c, NewsItem n) {
+        if (!Ui.en || !n.english) return null;
+        synchronized (EnglishNews.class) { if (enPoints.containsKey(n.id)) return enPoints.get(n.id); }
+        File f = new File(new File(c.getCacheDir(), "enbody"), Integer.toHexString(n.id.hashCode()) + "_" + n.id.length() + ".txt");
+        if (!f.exists()) return null;
+        try {
+            List<String> paras = new ArrayList<>();
+            for (String l : new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).split("\n")) if (!l.trim().isEmpty()) paras.add(l);
+            List<String> pts = Summarizer.keyPointsEn(n.enTitle != null ? n.enTitle : n.title, paras, 3);
+            if (pts.isEmpty()) pts = null;
+            synchronized (EnglishNews.class) { enPoints.put(n.id, pts); }
+            return pts;
+        } catch (Exception e) { return null; }
+    }
+
+    // ---------------------------------------------------------------- a card's key points in English
+
+    private static final Map<String, List<String>> points = new java.util.HashMap<>();
+    private static final List<Object[]> pointQueue = new ArrayList<>(); // {id, Punjabi points}
+    private static boolean pointsWorking;
+
+    /**
+     * A Punjabi story's key points in English (the same points the Punjabi card shows), or null until they are
+     * translated: asked for in the background, one story per request; onChange redraws when they come.
+     */
+    static List<String> points(NewsItem n, List<String> pa) {
+        if (!Ui.en || pa == null || pa.isEmpty()) return null;
+        if (n.english) return null; // an English paper: its own English summary is shown
+        if (Ui.en) return pa;       // a Punjabi paper's key points, in Punjabi
+        synchronized (EnglishNews.class) {
+            List<String> have = points.get(n.id);
+            if (have != null) return have;
+            for (Object[] q : pointQueue) if (q[0].equals(n.id)) return null;
+            pointQueue.add(new Object[]{n.id, new ArrayList<>(pa)});
+            if (!pointsWorking) { pointsWorking = true; new Thread(EnglishNews::workPoints, "english-points").start(); }
+        }
+        return null;
+    }
+
+    private static synchronized void kickPoints() {
+        if (pointsWorking || pointQueue.isEmpty()) return;
+        pointsWorking = true;
+        new Thread(EnglishNews::workPoints, "english-points").start();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void workPoints() {
+        while (true) {
+            Object[] job;
+            synchronized (EnglishNews.class) {
+                if (pointQueue.isEmpty()) { pointsWorking = false; return; }
+                job = pointQueue.remove(0);
+            }
+            try {
+                List<String> en = englishOnly(Translator.toEnglish((List<String>) job[1]));
+                synchronized (EnglishNews.class) { if (!en.isEmpty()) points.put((String) job[0], en); }
+                main.post(() -> { if (onChange != null) onChange.run(); });
+            } catch (Exception e) {
+                synchronized (EnglishNews.class) { pointQueue.add(0, job); pointsWorking = false; } // keep it, try again soon
+                main.postDelayed(EnglishNews::kickPoints, 60_000);
+                return;
+            }
+        }
     }
 
     // ---------------------------------------------------------------- whole stories
 
     /** The whole story in English: an English paper's own text, or the Punjabi text translated. Kept once made. */
     static List<String> body(Context c, NewsItem n) {
+        if (Ui.en && !n.english) return NewsRepository.get(c).body(n); // a Punjabi paper: its own Punjabi text
         load(c);
         File f = new File(new File(c.getCacheDir(), "enbody"), Integer.toHexString(n.id.hashCode()) + "_" + n.id.length() + ".txt");
         try {
@@ -166,6 +258,7 @@ final class EnglishNews {
             }
         } catch (Exception ignored) { }
         List<String> out = n.english ? NewsRepository.get(c).originalBody(n) : null;
+        if (n.english && (out == null || out.isEmpty())) return new ArrayList<>(); // (an English paper: nothing to translate)
         if (out == null || out.isEmpty()) {
             List<String> pa = NewsRepository.get(c).body(n);
             if (pa == null || pa.isEmpty()) return pa;
