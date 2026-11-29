@@ -57,6 +57,7 @@ public class ArticleActivity extends Activity {
         speed = findViewById(R.id.speed);
         audio = findViewById(R.id.audio);
         scroll = findViewById(R.id.scroll);
+        Ui.readingWidth(scroll, 760);
         followBtn = findViewById(R.id.followBtn);
         follow = new Follow(this::catchUp);
         showFollow();

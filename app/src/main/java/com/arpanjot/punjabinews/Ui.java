@@ -188,8 +188,19 @@ final class Ui {
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
     }
 
-    /** A wide screen (a tablet held sideways, a TV): room for two cards side by side. */
-    static boolean wide(Context c) { return c.getResources().getConfiguration().screenWidthDp >= 840; }
+    /**
+     * On a wide screen (a tablet held sideways, a TV) the news stays one calm column of a comfortable reading
+     * width, in the middle, instead of running across the whole screen.
+     */
+    static void readingWidth(android.view.View v, int maxDp) {
+        float d = v.getResources().getDisplayMetrics().density;
+        int w = v.getResources().getDisplayMetrics().widthPixels, max = (int) (maxDp * d);
+        if (w <= max) return;
+        int side = (w - max) / 2;
+        v.setPadding(side, v.getPaddingTop(), side, v.getPaddingBottom());
+        if (v instanceof android.view.ViewGroup) ((android.view.ViewGroup) v).setClipToPadding(false);
+        v.setScrollBarStyle(android.view.View.SCROLLBARS_OUTSIDE_OVERLAY);
+    }
 
     /** An Android TV (worked with a remote). */
     static boolean tv(Context c) {

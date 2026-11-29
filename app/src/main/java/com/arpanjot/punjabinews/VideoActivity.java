@@ -212,6 +212,7 @@ public class VideoActivity extends Activity {
         if (!debate) new Thread(() -> fillTopics(topics, scale)).start();
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        Ui.readingWidth(scroll, 900);
         setContentView(root);
 
         String html = "<html><head><meta name=viewport content='width=device-width,initial-scale=1'>"

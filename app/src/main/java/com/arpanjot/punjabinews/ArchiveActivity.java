@@ -86,6 +86,7 @@ public class ArchiveActivity extends Activity {
         list.setClipToPadding(false);
         list.setAdapter(adapter);
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        Ui.readingWidth(list, 760);
         setContentView(root);
         showDays();
     }

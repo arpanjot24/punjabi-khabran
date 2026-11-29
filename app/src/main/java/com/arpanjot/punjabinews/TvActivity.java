@@ -69,6 +69,7 @@ public class TvActivity extends Activity {
         list.setPadding(pad, pad / 2, pad, pad * 2);
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        Ui.readingWidth(scroll, 760);
         setContentView(root);
 
         render();

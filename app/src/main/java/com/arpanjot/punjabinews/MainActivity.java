@@ -164,6 +164,7 @@ public class MainActivity extends Activity {
         repo = NewsRepository.get(this);
         scale = Ui.scale(this);
         list = findViewById(R.id.list);
+        Ui.readingWidth(list, 760);
         empty = findViewById(R.id.empty);
         counter = findViewById(R.id.counter);
         pull = findViewById(R.id.pull);
@@ -1014,7 +1015,6 @@ public class MainActivity extends Activity {
             }
             if (!lekh) { rows.add(ARCHIVE_BUTTON); storyNo.add(storyCount); }
         }
-        pairUp();
         boolean none = storyCount == 0;
         list.setVisibility(none ? View.GONE : View.VISIBLE);
         empty.setVisibility(none ? View.VISIBLE : View.GONE);
@@ -1087,45 +1087,12 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    // ---------------------------------------------------------------- wide screens
-
-    /** Two cards side by side (a tablet held sideways, a TV). */
-    private static final class Pair {
-        final Object a, b;
-        Pair(Object a, Object b) { this.a = a; this.b = b; }
-    }
-
-    private static boolean isCard(Object o) { return o instanceof NewsItem || o instanceof DebateRow; }
-
-    /** On a wide screen, neighbouring cards share a row. */
-    private void pairUp() {
-        if (!Ui.wide(this)) return;
-        List<Object> r2 = new ArrayList<>();
-        List<Integer> s2 = new ArrayList<>();
-        for (int i = 0; i < rows.size(); i++) {
-            Object o = rows.get(i);
-            if (isCard(o) && i + 1 < rows.size() && isCard(rows.get(i + 1))) {
-                r2.add(new Pair(o, rows.get(i + 1)));
-                s2.add(storyNo.get(i + 1));
-                i++;
-            } else {
-                r2.add(o);
-                s2.add(storyNo.get(i));
-            }
-        }
-        rows.clear(); rows.addAll(r2);
-        storyNo.clear(); storyNo.addAll(s2);
-    }
 
     /** The stories in a row (one, two side by side, or none). */
     private static List<NewsItem> storiesIn(Object r) {
         List<NewsItem> out = new ArrayList<>();
         if (r instanceof NewsItem) out.add((NewsItem) r);
         else if (r instanceof Headline) out.add(((Headline) r).n);
-        else if (r instanceof Pair) {
-            if (((Pair) r).a instanceof NewsItem) out.add((NewsItem) ((Pair) r).a);
-            if (((Pair) r).b instanceof NewsItem) out.add((NewsItem) ((Pair) r).b);
-        }
         return out;
     }
 
@@ -1445,12 +1412,12 @@ public class MainActivity extends Activity {
         @Override public int getCount() { return rows.size(); }
         @Override public Object getItem(int i) { return rows.get(i); }
         @Override public long getItemId(int i) { return i; }
-        @Override public int getViewTypeCount() { return 11; }
+        @Override public int getViewTypeCount() { return 10; }
         @Override public int getItemViewType(int i) {
             Object r = rows.get(i);
             return r instanceof String ? 0 : r instanceof Headline ? 2 : r instanceof Freebies ? 3 : r == BULLETIN_BUTTON ? 4
                     : r == ARCHIVE_BUTTON ? 5 : r == RADIO_BUTTON ? 6 : r == VIDEO_BUTTON ? 7 : r instanceof DebateRow ? 8
-                    : r instanceof LiveShow || r == ADD_CHANNEL ? 9 : r instanceof Pair ? 10 : 1;
+                    : r instanceof LiveShow || r == ADD_CHANNEL ? 9 : 1;
         }
         @Override public boolean isEnabled(int i) { return false; } // rows handle their own taps
 
@@ -1465,7 +1432,6 @@ public class MainActivity extends Activity {
             if (row instanceof DebateRow) return debateCard((DebateRow) row, v, parent);
             if (row instanceof LiveShow) return liveRow((LiveShow) row, v);
             if (row == ADD_CHANNEL) return addChannelRow(v);
-            if (row instanceof Pair) return pairRow((Pair) row, v, parent);
             if (row instanceof String) {
                 if (v == null) v = getLayoutInflater().inflate(R.layout.item_day, parent, false);
                 TextView t = (TextView) v;
@@ -1474,30 +1440,6 @@ public class MainActivity extends Activity {
                 return v;
             }
             return newsCard((NewsItem) row, v, parent);
-        }
-
-        /** Two cards in one row; each half keeps its card view for reuse. */
-        private View pairRow(Pair p, View v, ViewGroup parent) {
-            LinearLayout row;
-            if (v == null) {
-                row = new LinearLayout(MainActivity.this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                for (int k = 0; k < 2; k++) {
-                    android.widget.FrameLayout f = new android.widget.FrameLayout(MainActivity.this);
-                    row.addView(f, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                }
-            } else row = (LinearLayout) v;
-            for (int k = 0; k < 2; k++) {
-                Object o = k == 0 ? p.a : p.b;
-                android.widget.FrameLayout f = (android.widget.FrameLayout) row.getChildAt(k);
-                String kind = o instanceof NewsItem ? "news" : "debate";
-                View old = f.getChildCount() > 0 ? f.getChildAt(0) : null;
-                if (old != null && !kind.equals(old.getTag(R.id.card))) old = null;
-                View nv = o instanceof NewsItem ? newsCard((NewsItem) o, old, f) : debateCard((DebateRow) o, old, f);
-                nv.setTag(R.id.card, kind);
-                if (nv != old) { f.removeAllViews(); f.addView(nv); }
-            }
-            return row;
         }
 
         private View newsCard(NewsItem n, View v, ViewGroup parent) {
