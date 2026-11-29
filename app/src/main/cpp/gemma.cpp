@@ -16,6 +16,8 @@ static llama_model *g_model = nullptr;
 static llama_context *g_ctx = nullptr;
 static std::mutex g_lock;
 static std::atomic<bool> g_cancel{false};
+/** How far the current answer is, 0–1000: reading the story up to 400, then writing. */
+static std::atomic<int> g_progress{0};
 
 static std::string str(JNIEnv *env, jstring s) {
     const char *c = env->GetStringUTFChars(s, nullptr);
@@ -60,12 +62,16 @@ Java_com_arpanjot_punjabinews_Gemma_nativeLoad(JNIEnv *env, jclass, jstring path
 extern "C" JNIEXPORT void JNICALL
 Java_com_arpanjot_punjabinews_Gemma_nativeCancel(JNIEnv *, jclass) { g_cancel = true; }
 
+extern "C" JNIEXPORT jint JNICALL
+Java_com_arpanjot_punjabinews_Gemma_nativeProgress(JNIEnv *, jclass) { return g_progress; }
+
 /** One user message in, the model's whole reply out ("" on failure). */
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_arpanjot_punjabinews_Gemma_nativeAsk(JNIEnv *env, jclass, jstring jprompt, jint max_tokens) {
     std::lock_guard<std::mutex> lk(g_lock);
     if (!g_ctx) return utf8(env, "");
     g_cancel = false;
+    g_progress = 0;
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
 
     // the model's own chat format
@@ -87,10 +93,11 @@ Java_com_arpanjot_punjabinews_Gemma_nativeAsk(JNIEnv *env, jclass, jstring jprom
     if (nt + max_tokens > n_ctx) { LOG("prompt too long: %d", nt); return utf8(env, ""); }
 
     llama_memory_clear(llama_get_memory(g_ctx), true);
-    for (int i = 0; i < nt; i += 512) { // the prompt, in batches
-        int len = std::min(512, nt - i);
+    for (int i = 0; i < nt; i += 128) { // the prompt, in batches (small ones, so the progress moves smoothly)
+        int len = std::min(128, nt - i);
         if (llama_decode(g_ctx, llama_batch_get_one(toks.data() + i, len)) != 0) { LOG("decode failed"); return utf8(env, ""); }
         if (g_cancel) return utf8(env, "");
+        g_progress = 400 * (i + len) / nt;
     }
 
     llama_sampler *smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
@@ -107,7 +114,10 @@ Java_com_arpanjot_punjabinews_Gemma_nativeAsk(JNIEnv *env, jclass, jstring jprom
         int pn = llama_token_to_piece(vocab, t, piece, sizeof(piece), 0, false);
         if (pn > 0) out.append(piece, pn);
         if (llama_decode(g_ctx, llama_batch_get_one(&t, 1)) != 0) break;
+        int expect = std::min((int) max_tokens, 220); // a usual answer's length
+        g_progress = 400 + 590 * std::min(i + 1, expect) / expect;
     }
+    g_progress = 1000;
     llama_sampler_free(smpl);
     return utf8(env, out);
 }

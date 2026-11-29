@@ -160,7 +160,7 @@ public class ArticleActivity extends Activity {
             main.post(() -> {
                 if (isFinishing()) return;
                 plain.setEnabled(true);
-                if (pts != null) showSummary("ਆਮ ਸਾਰ", pts);
+                if (pts != null) { showSummary("ਆਮ ਸਾਰ", pts); scrollToSummary(); }
                 else android.widget.Toast.makeText(this, "ਇਸ ਖ਼ਬਰ ਵਿੱਚ ਸਾਰ ਲਈ ਕਾਫ਼ੀ ਲਿਖਤ ਨਹੀਂ।", android.widget.Toast.LENGTH_LONG).show();
             });
         }).start();
@@ -190,6 +190,34 @@ public class ArticleActivity extends Activity {
 
     private void showAi(List<String> pts) { showSummary("AI ਸਾਰ", pts); }
 
+    private final Runnable aiProgressTick = new Runnable() {
+        @Override public void run() {
+            TextView t = findViewById(R.id.aiWorkText);
+            android.widget.ProgressBar pb = findViewById(R.id.aiWorkBar);
+            int p = Gemma.progress();
+            String what;
+            if (Gemma.loading) { what = "AI ਤਿਆਰ ਹੋ ਰਹੀ ਹੈ…"; p = 0; }
+            else if (p < 400) what = "AI ਖ਼ਬਰ ਪੜ੍ਹ ਰਹੀ ਹੈ…";
+            else if (p < 1000) what = "AI ਸਾਰ ਲਿਖ ਰਹੀ ਹੈ…";
+            else what = "ਲਗਭਗ ਤਿਆਰ…";
+            t.setText(what + "  " + p / 10 + "%");
+            pb.setProgress(p);
+            main.postDelayed(this, 500);
+        }
+    };
+
+    private void startAiProgress() {
+        findViewById(R.id.aiWork).setVisibility(View.VISIBLE);
+        ((TextView) findViewById(R.id.aiWorkText)).setText("AI ਸ਼ੁਰੂ ਹੋ ਰਹੀ ਹੈ…");
+        ((android.widget.ProgressBar) findViewById(R.id.aiWorkBar)).setProgress(0);
+        main.postDelayed(aiProgressTick, 800); // (by then the background work has given way)
+    }
+
+    private void stopAiProgress() {
+        main.removeCallbacks(aiProgressTick);
+        findViewById(R.id.aiWork).setVisibility(View.GONE);
+    }
+
     private void showSummary(String label, List<String> pts) {
         TextView r = findViewById(R.id.aiResult);
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(label);
@@ -201,6 +229,12 @@ public class ArticleActivity extends Activity {
         r.setVisibility(View.VISIBLE);
     }
 
+    /** Brings the new summary into view: it starts the story, the full text follows below it. */
+    private void scrollToSummary() {
+        View r = findViewById(R.id.aiResult), box = findViewById(R.id.aiBox);
+        r.post(() -> ((android.widget.ScrollView) findViewById(R.id.scroll)).smoothScrollTo(0, Math.max(0, box.getTop() + r.getTop() - 24)));
+    }
+
     private boolean aiBusy;
 
     private void makeAi() {
@@ -208,7 +242,8 @@ public class ArticleActivity extends Activity {
         aiBusy = true;
         TextView btn = findViewById(R.id.aiButton);
         btn.setEnabled(false);
-        btn.setText("AI ਸਾਰ ਲਿਖ ਰਹੀ ਹੈ… (ਲਗਭਗ ਇੱਕ ਮਿੰਟ)");
+        btn.setText("AI ਸਾਰ ਲਿਖ ਰਹੀ ਹੈ…");
+        startAiProgress();
         new Thread(() -> {
             NewsRepository repo = NewsRepository.get(this);
             StringBuilder sb = new StringBuilder();
@@ -219,9 +254,10 @@ public class ArticleActivity extends Activity {
             if (pts != null) repo.saveAi(item, pts);
             main.post(() -> {
                 aiBusy = false;
+                stopAiProgress();
                 if (isFinishing()) return;
                 btn.setEnabled(true);
-                if (pts != null) { showAi(pts); btn.setText("AI ਸਾਰ ਦੁਬਾਰਾ"); }
+                if (pts != null) { showAi(pts); btn.setText("AI ਸਾਰ ਦੁਬਾਰਾ"); scrollToSummary(); }
                 else {
                     btn.setText("AI ਸਾਰ (Gemma)");
                     android.widget.Toast.makeText(this, sb.length() < 120 ? "ਇਸ ਖ਼ਬਰ ਵਿੱਚ ਸਾਰ ਲਈ ਕਾਫ਼ੀ ਲਿਖਤ ਨਹੀਂ।"
@@ -374,6 +410,7 @@ public class ArticleActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        main.removeCallbacks(aiProgressTick);
         if (tts != null) { tts.shutdown(); tts = null; }
         super.onDestroy();
     }

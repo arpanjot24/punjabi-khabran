@@ -177,16 +177,6 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <TextView
-                    android:id="@+id/aiResult"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:background="@drawable/card_bg_read"
-                    android:lineSpacingMultiplier="1.05"
-                    android:padding="14dp"
-                    android:textColor="@color/text"
-                    android:visibility="gone" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -247,6 +237,42 @@
                         android:textColor="@color/text"
                         android:textStyle="bold" />
                 </LinearLayout>
+                <!-- while Gemma works: what it is doing, and how far -->
+                <LinearLayout
+                    android:id="@+id/aiWork"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/aiWorkText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/meta"
+                        android:textSize="16sp" />
+
+                    <ProgressBar
+                        android:id="@+id/aiWorkBar"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="8dp"
+                        android:layout_marginTop="4dp"
+                        android:max="1000"
+                        android:progressTint="@color/accent" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/aiResult"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/card_bg_read"
+                    android:lineSpacingMultiplier="1.05"
+                    android:padding="14dp"
+                    android:textColor="@color/text"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <TextView

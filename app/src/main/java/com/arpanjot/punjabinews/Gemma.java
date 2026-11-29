@@ -37,6 +37,13 @@ final class Gemma {
     private static native boolean nativeLoad(String path, int threads, int nCtx);
     private static native String nativeAsk(String prompt, int maxTokens);
     private static native void nativeCancel();
+    private static native int nativeProgress();
+
+    /** True while the model is being read into memory (the first step, 10–30 seconds). */
+    static volatile boolean loading;
+
+    /** How far the current answer is: 0–1000. */
+    static int progress() { return libLoaded ? nativeProgress() : 0; }
     private static native void nativeFree();
 
     static File file(Context c) { return new File(new File(c.getFilesDir(), "models"), "gemma-3n-E4B-it-Q4_K_M.gguf"); }
@@ -116,7 +123,8 @@ final class Gemma {
         if (loaded) return true;
         if (!libLoaded || !installed(c)) return false;
         int threads = Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors() - 2));
-        loaded = nativeLoad(file(c).getPath(), threads, 4096);
+        loading = true;
+        try { loaded = nativeLoad(file(c).getPath(), threads, 4096); } finally { loading = false; }
         return loaded;
     }
 
