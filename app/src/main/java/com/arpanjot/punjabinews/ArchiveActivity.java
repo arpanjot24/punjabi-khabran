@@ -90,6 +90,7 @@ public class ArchiveActivity extends Activity {
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         Ui.readingWidth(list, 760);
         setContentView(root);
+        Ui.tvScreen(this);
         showDays();
     }
 
@@ -220,7 +221,7 @@ public class ArchiveActivity extends Activity {
             t.setTextSize(19 * scale);
             Ui.face(t, read ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
             String meta = Ui.L(n.source) + "  ·  " + timeOf(n.time);
-            if (n.english) meta += "  ·  " + getString(R.string.translated);
+            if (n.english && NewsRepository.hasGurmukhi(n.title)) meta += "  ·  " + getString(R.string.translated);
             m.setText(meta);
             m.setMaxLines(3);
             m.setTextSize(14 * scale);

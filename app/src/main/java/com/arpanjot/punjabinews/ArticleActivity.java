@@ -62,11 +62,13 @@ public class ArticleActivity extends Activity {
         if (item == null) { finish(); return; }
         Likes.opened(this, item);
         setContentView(R.layout.activity_article);
+        Ui.tvScreen(this);
         headline = findViewById(R.id.headline);
         meta = findViewById(R.id.meta);
         body = findViewById(R.id.body);
         status = findViewById(R.id.status);
         listen = findViewById(R.id.listen);
+        if (Ui.tv(this)) listen.post(listen::requestFocus); // a TV: OK starts reading aloud
         speed = findViewById(R.id.speed);
         audio = findViewById(R.id.audio);
         scroll = findViewById(R.id.scroll);
@@ -407,9 +409,9 @@ public class ArticleActivity extends Activity {
             main.post(this::carryOn);
             audio.setVisibility(View.VISIBLE);
             findViewById(R.id.voice).setVisibility(showingEn ? View.GONE : View.VISIBLE); // voice choice: Punjabi only
-            if (BuildConfig.DEBUG && MainActivity.autoplayArticle) { // testing from a computer: "--ei article N"
+            if (MainActivity.autoplayArticle) { // the TV home's "ਲੇਖ ਸੁਣੋ" (and testing: "--ei article N")
                 MainActivity.autoplayArticle = false;
-                main.postDelayed(this::speak, 3000);
+                main.postDelayed(this::speak, 1500);
             }
         }));
         tts = made[0];

@@ -41,6 +41,10 @@ final class SettingsDialog {
                 Ui.en ? "Tap for the next voice (you'll hear it)" : "ਅਗਲੀ ਆਵਾਜ਼ ਲਈ ਦਬਾਓ (ਸੁਣਾਈ ਦੇਵੇਗੀ)", false,
                 v -> { dlg[0].dismiss(); sample(a, true, VoicePicker.next(a, true)); show(a); }));
 
+        if (Ui.tv(a)) box.addView(heading(a, Ui.L("📺 ਟੀਵੀ ਸਕ੍ਰੀਨ")));
+        if (Ui.tv(a)) box.addView(choice(a, Ui.L("ਟੀਵੀ ਵਾਲਾ ਘਰ ਖੋਲ੍ਹੋ"), Ui.L("ਵੱਡੀ ਸਕ੍ਰੀਨ ਲਈ: ਸੁਣਨਾ, ਬਹਿਸਾਂ ਤੇ ਲਾਈਵ ਟੀਵੀ ਵੱਡੀਆਂ ਟਾਈਲਾਂ ਵਿੱਚ (ਟੀਵੀ ਤੇ ਆਪੇ ਖੁੱਲ੍ਹਦਾ ਹੈ)"), false,
+                v -> { dlg[0].dismiss(); a.startActivity(new android.content.Intent(a, TvHomeActivity.class)); }));
+
         box.addView(heading(a, Ui.L("ਤੁਹਾਡੀ ਪਸੰਦ")));
         box.addView(choice(a, Ui.L("ਪਸੰਦ / ਨਾਪਸੰਦ ਭੁਲਾਓ"), Likes.any(a)
                 ? Ui.L("ਖ਼ਬਰਾਂ ਤੁਹਾਡੀ ਪਸੰਦ ਮੁਤਾਬਕ ਉੱਪਰ-ਹੇਠਾਂ ਹੋ ਰਹੀਆਂ ਹਨ। ਇਹ ਸਭ ਭੁਲਾ ਕੇ ਮੁੜ ਆਮ ਤਰਤੀਬ।")
@@ -71,6 +75,7 @@ final class SettingsDialog {
         ScrollView sv = new ScrollView(a);
         sv.addView(box);
         dlg[0] = new AlertDialog.Builder(a).setTitle(Ui.L("ਸੈਟਿੰਗਾਂ")).setView(sv).setNegativeButton(Ui.L("ਬੰਦ ਕਰੋ"), null).show();
+        if (dlg[0].getWindow() != null) Ui.tvRing(dlg[0].getWindow().getDecorView()); // a TV: the remote's ring here too
     }
 
     /** Sends the download link (the newest version on GitHub) with a short note, through WhatsApp or any app. */

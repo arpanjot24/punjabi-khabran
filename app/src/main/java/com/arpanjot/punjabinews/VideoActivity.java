@@ -77,7 +77,25 @@ public class VideoActivity extends Activity {
         else finish();
     }
 
-    @Override public void onBackPressed() { backToNews(); }
+    @Override public void onBackPressed() { if (Ui.tv(this)) finish(); else backToNews(); } // TV: back where it came from
+
+    /**
+     * A TV's remote: OK or ⏯ plays and pauses, ◀ 10 seconds back, ▶ 30 seconds on (while the video has the remote;
+     * ▲ ▼ go to the buttons below). Phones and tablets: unchanged.
+     */
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if (Ui.tv(this) && web != null && e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+            android.view.View f = getCurrentFocus();
+            boolean onVideo = f == null || f == web;
+            int k = e.getKeyCode();
+            if (k == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || (onVideo && (k == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k == android.view.KeyEvent.KEYCODE_ENTER))) {
+                web.evaluateJavascript(playing ? "pause()" : "play()", null); return true;
+            }
+            if (k == android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || (onVideo && k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) { web.evaluateJavascript("seek(30)", null); return true; }
+            if (k == android.view.KeyEvent.KEYCODE_MEDIA_REWIND || (onVideo && k == android.view.KeyEvent.KEYCODE_DPAD_LEFT)) { web.evaluateJavascript("seek(-10)", null); return true; }
+        }
+        return super.dispatchKeyEvent(e);
+    }
 
     @Override public void onPictureInPictureModeChanged(boolean in, android.content.res.Configuration c) {
         super.onPictureInPictureModeChanged(in, c);
@@ -224,6 +242,7 @@ public class VideoActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         Ui.readingWidth(scroll, 900);
         setContentView(root);
+        Ui.tvScreen(this);
 
         String html = "<html><head><meta name=viewport content='width=device-width,initial-scale=1'>"
                 + "<style>html,body{margin:0;height:100%;background:#000}</style></head><body><div id=p></div>"
@@ -231,7 +250,8 @@ public class VideoActivity extends Activity {
                 + "function onYouTubeIframeAPIReady(){player=new YT.Player('p',{width:'100%',height:'100%',videoId:'" + id + "',"
                 + "playerVars:{playsinline:1,rel:0},events:{onReady:function(){Android.ready()},"
                 + "onError:function(e){Android.error(e.data)},onStateChange:function(e){Android.state(e.data)}}});}"
-                + "function play(){if(player)player.playVideo();}function pause(){if(player)player.pauseVideo();}</script></body></html>";
+                + "function play(){if(player)player.playVideo();}function pause(){if(player)player.pauseVideo();}"
+                + "function seek(s){if(player)player.seekTo(Math.max(0,player.getCurrentTime()+s),true);}</script></body></html>";
         // YouTube's player wants to know which app it is in
         web.loadDataWithBaseURL("https://com.arpanjot.punjabinews/", html, "text/html", "utf-8", null);
 

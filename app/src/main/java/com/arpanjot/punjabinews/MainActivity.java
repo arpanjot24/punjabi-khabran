@@ -140,6 +140,19 @@ public class MainActivity extends Activity {
 
     /** Story picked from a card, handed to ArticleActivity. */
     static NewsItem opened;
+    /** The news screen while it is open (the TV home asks it to start the ਖ਼ਬਰਨਾਮਾ or Akashvani). */
+    static MainActivity live;
+
+    /** From the TV home: "short" / "deep" ਖ਼ਬਰਨਾਮਾ, or "radio" (Akashvani). */
+    void tvPlay(String what) {
+        if (what.equals("radio")) { speaker.stop(); if (!radio.isPlaying()) radio.toggle(); return; }
+        Ui.prefs(this).edit().putString("bulletinMode", what.equals("deep") ? "deep" : "short").apply();
+        if (speaker.isSpeaking("bulletin")) speaker.stop();
+        for (int i = 0; i < TAB_CATS.length; i++) if (TAB_CATS[i] == HEADLINES) { tab = i; break; }
+        buildTabs();
+        show(); // (plans the ਖ਼ਬਰਨਾਮਾ afresh)
+        toggleBulletin();
+    }
     /** The card's sentence being read when it was opened: the story screen goes on reading from there. */
     static String resumeAt;
     /** Testing only (debug builds): the story screen starts reading by itself. */
@@ -174,7 +187,10 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.orient(this);
+        if (BuildConfig.DEBUG && getIntent().hasExtra("forceTv")) // testing: "--ez forceTv true/false"
+            Ui.prefs(this).edit().putBoolean("forceTv", getIntent().getBooleanExtra("forceTv", false)).commit();
         setContentView(R.layout.activity_main);
+        Ui.tvScreen(this);
         repo = NewsRepository.get(this);
         scale = Ui.scale(this);
         list = findViewById(R.id.list);
@@ -210,6 +226,7 @@ public class MainActivity extends Activity {
         mini = findViewById(R.id.mini);
         if (radio.label() == null) details.execute(() -> radio.check(onWifi()));
         details.execute(this::checkVideo);
+        if (Ui.tv(this)) list.setItemsCanFocus(true); // a TV: the remote reaches 👍 👎 🔊 and ਪੂਰੀ ਖ਼ਬਰ in each card
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override public void onScrollStateChanged(AbsListView v, int state) {
                 scrolling = state != SCROLL_STATE_IDLE;
@@ -253,6 +270,8 @@ public class MainActivity extends Activity {
         });
         ImageLoader.get(this).prune(4L * 86400000L);
         NewsAlert.schedule(this); // news notifications, a few times a day
+        live = this;
+        if (b == null && Ui.tv(this) && Ui.langChosen(this)) startActivity(new Intent(this, TvHomeActivity.class)); // a TV: its own home screen
         if (!Ui.langChosen(this)) Ui.askLang(this); // first start: ਪੰਜਾਬੀ or English?
         else Updater.checkDaily(this); // a newer version on GitHub? a popup each time the app opens
         NewsRepository.removeOldAi(this); // (the AI summaries were taken out: free their space)
@@ -389,7 +408,8 @@ public class MainActivity extends Activity {
         dot.setTextSize(17 * scale);
         String kind = Importance.kindLabel(n); // Ui.L("ਬਿਆਨ") (one side's statement) or Ui.L("ਵਿਚਾਰ") (analysis), shown as such
         String meta = (kind != null ? kind + "  ·  " : "") + Ui.L(n.source) + "  ·  " + Ui.ago(n.time);
-        if (!Ui.en && n.english) meta += "  ·  " + getString(R.string.translated);
+        if (!Ui.en && n.english && NewsRepository.hasGurmukhi(n.title)) meta += "  ·  " + getString(R.string.translated);
+        else if (!Ui.en && n.english) meta += "  ·  ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ (ਮੁਫ਼ਤ ਅਨੁਵਾਦ ਦੀ ਹੱਦ ਪੂਰੀ)";
         if (!h.more.isEmpty()) meta += "  ·  +" + h.more.size() + Ui.L(" ਹੋਰ ਅਖ਼ਬਾਰ");
         m.setText(meta);
         m.setTextSize(14 * scale);
@@ -906,6 +926,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (live == this) live = null;
         if (playback != null) {
             playback.removeListener(playChanged);
             if (follow != null) follow.stop();
@@ -989,6 +1010,7 @@ public class MainActivity extends Activity {
                     for (NewsItem n : res) ids.add(n.id);
                     Ui.keepReadOnly(this, ids);
                     show();
+                    translationNotice();
                     details.execute(() -> radio.check(onWifi())); // newer Akashvani bulletin? (downloaded on Wi-Fi)
                     details.execute(this::checkVideo);
                 } else {
@@ -997,6 +1019,26 @@ public class MainActivity extends Activity {
                 }
             });
         });
+    }
+
+    /**
+     * Punjabi mode: when Google's free translation is used up (for this internet connection, for the day), the
+     * English papers' stories stay in English. Said once a day, so the reader knows why.
+     */
+    private void translationNotice() {
+        if (Ui.en || Translator.anyAvailable()) return;
+        boolean english = false;
+        for (NewsItem n : all) if (n.english && !NewsRepository.hasGurmukhi(n.title) && NewsRepository.hasGurmukhi(n.source)) { english = true; break; }
+        if (!english) return;
+        String day = String.valueOf(Ui.dayStart(System.currentTimeMillis()));
+        if (day.equals(Ui.prefs(this).getString("noTranslateSaid", ""))) return;
+        Ui.prefs(this).edit().putString("noTranslateSaid", day).apply();
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("ਅਨੁਵਾਦ ਦੀ ਮੁਫ਼ਤ ਹੱਦ ਪੂਰੀ")
+                .setMessage("ਗੂਗਲ ਦਾ ਮੁਫ਼ਤ ਅਨੁਵਾਦ ਤੁਹਾਡੇ ਇੰਟਰਨੈੱਟ ਲਈ ਅੱਜ ਪੂਰਾ ਵਰਤਿਆ ਜਾ ਚੁੱਕਾ ਹੈ।\n\n"
+                        + "ਇਸ ਲਈ ਅੰਗਰੇਜ਼ੀ ਅਖ਼ਬਾਰਾਂ (ਦ ਹਿੰਦੂ, ਇੰਡੀਅਨ ਐਕਸਪ੍ਰੈੱਸ, ਬੀਬੀਸੀ ਆਦਿ) ਦੀਆਂ ਨਵੀਆਂ ਖ਼ਬਰਾਂ ਹੁਣ ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ ਹੀ ਦਿਖਣਗੀਆਂ। "
+                        + "ਅਨੁਵਾਦ ਮੁੜ ਚੱਲਣ ਤੇ (ਆਮ ਤੌਰ ਤੇ ਅਗਲੇ ਦਿਨ) ਇਹ ਆਪੇ ਪੰਜਾਬੀ ਵਿੱਚ ਹੋ ਜਾਣਗੀਆਂ।")
+                .setPositiveButton("ਠੀਕ ਹੈ", null).show();
     }
 
     private void show() {
@@ -1670,6 +1712,12 @@ public class MainActivity extends Activity {
         @Override public boolean isEnabled(int i) { return false; } // rows handle their own taps
 
         @Override public View getView(int i, View v, ViewGroup parent) {
+            View out = rowView(i, v, parent);
+            Ui.tvRow(out); // a TV: the remote goes to the card's own buttons
+            return out;
+        }
+
+        private View rowView(int i, View v, ViewGroup parent) {
             Object row = rows.get(i);
             if (row instanceof Headline) return headlineRow((Headline) row, v, parent);
             if (row == BULLETIN_BUTTON) return bulletinButton(v);
@@ -1752,7 +1800,8 @@ public class MainActivity extends Activity {
             String kind = Importance.kindLabel(n);
             String meta = (kind != null ? kind + "  ·  " : "") + Ui.ago(n.time)
                     + (Likes.forYou(n) ? Ui.L("  ·  ਤੁਹਾਡੀ ਪਸੰਦ") : "");
-            if (!Ui.en && n.english) meta += "\n" + getString(R.string.translated); // (English mode: said on the story page)
+            if (!Ui.en && n.english && NewsRepository.hasGurmukhi(n.title)) meta += "\n" + getString(R.string.translated); // (English mode: said on the story page)
+            else if (!Ui.en && n.english) meta += "\nਅੰਗਰੇਜ਼ੀ ਵਿੱਚ (ਮੁਫ਼ਤ ਅਨੁਵਾਦ ਦੀ ਹੱਦ ਪੂਰੀ)";
             m.setTextSize(15 * scale);
             badge.setText(Ui.L(n.source));
 

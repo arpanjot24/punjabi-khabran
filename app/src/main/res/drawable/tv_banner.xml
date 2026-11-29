@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the wide picture in Android TV's row of apps (320 × 180) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:width="320dp" android:height="180dp">
+    <item><shape android:shape="rectangle"><solid android:color="@color/accent" /></shape></item>
+    <item android:drawable="@drawable/ic_launcher_fg" android:gravity="center" android:width="180dp" android:height="180dp" />
+</layer-list>

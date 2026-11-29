@@ -74,6 +74,7 @@ final class NewsRepository {
             new Source("ਪੰਜਾਬੀ ਟ੍ਰਿਬਿਊਨ · ਵਿਚਾਰ", PT_MAP + "41414/sitemap.xml", Kind.SITEMAP, CAT_LEKH, 6, 0, false),
             new Source("ਪੰਜਾਬੀ ਟ੍ਰਿਬਿਊਨ · ਲੇਖ", PT_MAP + "6692/sitemap.xml", Kind.SITEMAP, CAT_LEKH, 5, 0, false),
             new Source("ਦ ਹਿੰਦੂ · ਸੰਪਾਦਕੀ", "https://www.thehindu.com/opinion/editorial/feeder/default.rss", Kind.RSS, CAT_LEKH, 4, 0, true),
+            new Source("ਇੰਡੀਅਨ ਐਕਸਪ੍ਰੈੱਸ · ਸੰਪਾਦਕੀ", "https://indianexpress.com/section/opinion/editorials/feed/", Kind.RSS, CAT_LEKH, 4, 0, true),
             // Punjab Television: its website publishes stories through the standard WordPress posts list
             new Source("ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ", "https://punjabtelevision.com", Kind.WPJSON, 0, 30, 6, false),
             new Source("ਚੜ੍ਹਦੀ ਕਲਾ", "https://www.charhdikala.com/feed/", Kind.RSS, CAT_PUNJAB, 10, 4, false),
@@ -151,7 +152,8 @@ final class NewsRepository {
     private static List<NewsItem> forLang(List<NewsItem> l) {
         if (Ui.en) return new ArrayList<>(l);
         List<NewsItem> out = new ArrayList<>();
-        for (NewsItem n : l) if (!n.english || hasGurmukhi(n.title)) out.add(n);
+        // Punjabi mode leaves out only the English-mode papers (their names are in English letters)
+        for (NewsItem n : l) if (!n.english || hasGurmukhi(n.title) || hasGurmukhi(n.source)) out.add(n);
         return out;
     }
 
@@ -270,12 +272,12 @@ final class NewsRepository {
                     n.enTitle = n.title; n.enSummary = n.summary; // the paper's own English (English mode)
                     if (Ui.en) { done.add(n); continue; } // English mode: no Punjabi needed
                     // English mode shows the paper's own English: the story stays even when the Punjabi can't be made
-                    if (!Translator.anyAvailable()) { if (Ui.en) done.add(n); continue; }
+                    // translation blocked or failed: shown in the paper's own English, translated at a later refresh
+                    if (!Translator.anyAvailable()) { done.add(n); continue; }
                     try {
                         List<String> tr = Translator.toPunjabi(java.util.Arrays.asList(n.title, n.summary)); // one request
-                        n.title = tr.get(0);
-                        n.summary = tr.get(1);
-                    } catch (Exception e) { if (Ui.en) done.add(n); continue; } // Punjabi mode: skip, try again later
+                        if (hasGurmukhi(tr.get(0))) { n.title = tr.get(0); n.summary = tr.get(1); }
+                    } catch (Exception ignored) { }
                 }
                 done.add(n);
             }

@@ -68,11 +68,12 @@ public class TvActivity extends Activity {
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (12 * d);
-        list.setPadding(pad, pad / 2, pad, pad * 2);
+        list.setPadding(pad, pad, pad, pad * 2); // (room for the picked tile to grow)
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        Ui.readingWidth(scroll, 760);
+        if (!Ui.tv(this)) Ui.readingWidth(scroll, 760);
         setContentView(root);
+        Ui.tvScreen(this);
 
         render();
         if (TvChannels.due(this)) {
@@ -94,6 +95,11 @@ public class TvActivity extends Activity {
         float d = getResources().getDisplayMetrics().density, scale = Ui.scale(this);
         list.removeAllViews();
         List<TvChannels.Ch> all = TvChannels.current(this);
+        // tiles in a grid: about 4 a row on a TV, 2 on a phone
+        float wDp = getResources().getDisplayMetrics().widthPixels / d;
+        boolean tv = Ui.tv(this); // the grid of tiles is for a TV; a phone or tablet keeps its list
+        int cols = Math.max(2, Math.min(6, (int) (wDp / 210)));
+        android.view.View first = null;
         for (String grp : new String[]{TvChannels.NEWS, TvChannels.HINDI, TvChannels.GURBANI}) {
             boolean header = false;
             for (TvChannels.Ch ch : all) {
@@ -107,12 +113,40 @@ public class TvActivity extends Activity {
                     Ui.face(h, Typeface.BOLD);
                     h.setPadding((int) (6 * d), (int) (12 * d), 0, (int) (6 * d));
                     list.addView(h);
+                    rowBox = null;
                 }
-                list.addView(row(ch, d, scale));
+                if (!tv) { list.addView(row(ch, d, scale)); continue; }
+                if (rowBox == null || rowBox.getChildCount() == cols) {
+                    if (rowBox != null) filled(rowBox, cols);
+                    rowBox = new LinearLayout(this);
+                    rowBox.setBaselineAligned(false);
+                    list.addView(rowBox);
+                }
+                TextView t = tile(ch, d, scale);
+                if (first == null) first = t;
+                rowBox.addView(t);
             }
+            if (rowBox != null) filled(rowBox, cols);
+            rowBox = null;
+        }
+        if (first != null) first.requestFocus(); // the remote starts on the first channel
+    }
+
+    private LinearLayout rowBox;
+
+    /** A short last row keeps the tiles the same size. */
+    private void filled(LinearLayout row, int cols) {
+        while (row.getChildCount() < cols) {
+            android.view.View gap = new android.view.View(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f); // (a fixed height would squash the row)
+            int m = (int) (6 * getResources().getDisplayMetrics().density);
+            lp.setMargins(m, m, m, m); // the same edges as a tile, so all tiles are one width
+            gap.setLayoutParams(lp);
+            row.addView(gap);
         }
     }
 
+    /** A phone or tablet: one big button a channel. */
     private TextView row(TvChannels.Ch ch, float d, float scale) {
         TextView t = new TextView(this);
         SpannableStringBuilder s = new SpannableStringBuilder("▶  " + ch.shown());
@@ -136,6 +170,38 @@ public class TvActivity extends Activity {
         t.setLayoutParams(lp);
         t.setClickable(true);
         t.setFocusable(true);
+        t.setOnClickListener(v -> startActivity(new Intent(this, TvPlayerActivity.class)
+                .putExtra("url", ch.url).putExtra("name", ch.shown())));
+        return t;
+    }
+
+    private TextView tile(TvChannels.Ch ch, float d, float scale) {
+        TextView t = new TextView(this);
+        SpannableStringBuilder s = new SpannableStringBuilder("▶\n" + ch.shown());
+        s.setSpan(new ForegroundColorSpan(getColor(R.color.accent)), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (ch.hasPunjabi()) {
+            int from = s.length();
+            s.append("\n").append(ch.name);
+            s.setSpan(new AbsoluteSizeSpan((int) (14 * scale), true), from, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            s.setSpan(new ForegroundColorSpan(getColor(R.color.meta)), from, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        t.setText(s);
+        t.setTextSize(19 * scale);
+        t.setTextColor(getColor(R.color.text));
+        Ui.face(t, Typeface.BOLD);
+        t.setBackgroundResource(R.drawable.tile_bg);
+        t.setGravity(Gravity.CENTER);
+        t.setMaxLines(4);
+        t.setMinHeight((int) (120 * d));
+        t.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        int m = (int) (6 * d);
+        lp.setMargins(m, m, m, m);
+        t.setLayoutParams(lp);
+        t.setClickable(true);
+        t.setFocusable(true);
+        // the tile picked with the remote grows a little
+        t.setOnFocusChangeListener((v, has) -> v.animate().scaleX(has ? 1.07f : 1f).scaleY(has ? 1.07f : 1f).setDuration(120).start());
         t.setOnClickListener(v -> startActivity(new Intent(this, TvPlayerActivity.class)
                 .putExtra("url", ch.url).putExtra("name", ch.shown())));
         return t;

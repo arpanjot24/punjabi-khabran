@@ -261,8 +261,63 @@ final class Ui {
         v.setScrollBarStyle(android.view.View.SCROLLBARS_OUTSIDE_OVERLAY);
     }
 
+    /**
+     * TV only: a margin round the screen (some TVs cut the edges off) and an orange ring on whatever the remote
+     * is on, on every button, tab and card of the screen. Phones and tablets are left as they are.
+     */
+    static void tvScreen(android.app.Activity a) {
+        if (!tv(a)) return;
+        float d = a.getResources().getDisplayMetrics().density;
+        android.view.View content = a.findViewById(android.R.id.content);
+        content.setPadding((int) (36 * d), (int) (20 * d), (int) (36 * d), (int) (20 * d));
+        tvRing(a.getWindow().getDecorView());
+    }
+
+    /**
+     * TV: a card with its own buttons (👍 👎 🔊 ਪੂਰੀ ਖ਼ਬਰ) is not itself a stop for the remote, so ◀ ▶ ▲ ▼ go
+     * through its buttons; a row without buttons (a headline) stays one stop, opened with OK.
+     */
+    static void tvRow(android.view.View row) {
+        if (row == null || !tv(row.getContext()) || !(row instanceof android.view.ViewGroup)) return;
+        unstop((android.view.ViewGroup) row);
+    }
+
+    /** Any frame (the card itself, or a box inside it) holding buttons is passed over; its buttons are the stops. */
+    private static void unstop(android.view.ViewGroup g) {
+        if (hasClickable(g)) g.setFocusable(false);
+        else if (g.isClickable()) g.setFocusable(true);
+        for (int i = 0; i < g.getChildCount(); i++)
+            if (g.getChildAt(i) instanceof android.view.ViewGroup) unstop((android.view.ViewGroup) g.getChildAt(i));
+    }
+
+    private static boolean hasClickable(android.view.ViewGroup g) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            android.view.View c = g.getChildAt(i);
+            if (c.getVisibility() == android.view.View.VISIBLE && c.isClickable()) return true;
+            if (c instanceof android.view.ViewGroup && hasClickable((android.view.ViewGroup) c)) return true;
+        }
+        return false;
+    }
+
+    /** The orange ring on the view the remote is on (for a screen or a dialog's window). */
+    static void tvRing(android.view.View root) {
+        if (!tv(root.getContext())) return;
+        float d = root.getResources().getDisplayMetrics().density;
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
+            if (was != null) was.setForeground(null);
+            // lists and pages themselves get no ring: the item in them does
+            if (now == null || now instanceof android.widget.AbsListView || now instanceof android.widget.ScrollView
+                    || now instanceof android.webkit.WebView) return;
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setCornerRadius(14 * d);
+            g.setStroke((int) (4 * d), now.getContext().getColor(R.color.accent));
+            now.setForeground(g);
+        });
+    }
+
     /** An Android TV (worked with a remote). */
     static boolean tv(Context c) {
+        if (BuildConfig.DEBUG && prefs(c).getBoolean("forceTv", false)) return true; // (testing on a tablet)
         android.app.UiModeManager m = (android.app.UiModeManager) c.getSystemService(Context.UI_MODE_SERVICE);
         return m != null && m.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
     }

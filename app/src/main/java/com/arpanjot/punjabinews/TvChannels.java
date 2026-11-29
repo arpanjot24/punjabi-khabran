@@ -87,7 +87,7 @@ final class TvChannels {
     /** Channel names in Punjabi, for the ones the app knows (checked in this order). */
     private static final String[][] PUNJABI = {
             {"ptc news", "ਪੀਟੀਸੀ ਨਿਊਜ਼"}, {"ptc simran", "ਪੀਟੀਸੀ ਸਿਮਰਨ"},
-            {"abp sanjha", "ਏਬੀਪੀ ਸਾਂਝਾ"}, {"news18", "ਨਿਊਜ਼18 ਪੰਜਾਬ ਹਰਿਆਣਾ ਹਿਮਾਚਲ"},
+            {"abp sanjha", "ਏਬੀਪੀ ਸਾਂਝਾ"}, {"news18 punjab", "ਨਿਊਜ਼18 ਪੰਜਾਬ ਹਰਿਆਣਾ ਹਿਮਾਚਲ"},
             {"zee punjab", "ਜ਼ੀ ਪੰਜਾਬ ਹਰਿਆਣਾ ਹਿਮਾਚਲ"}, {"india news punjab", "ਇੰਡੀਆ ਨਿਊਜ਼ ਪੰਜਾਬ ਹਿਮਾਚਲ"},
             {"spokesman", "ਰੋਜ਼ਾਨਾ ਸਪੋਕਸਮੈਨ"}, {"daily post", "ਡੇਲੀ ਪੋਸਟ ਪੰਜਾਬੀ"},
             {"global punjab", "ਗਲੋਬਲ ਪੰਜਾਬ"}, {"news state", "ਨਿਊਜ਼ ਸਟੇਟ ਪੰਜਾਬ ਹਰਿਆਣਾ ਹਿਮਾਚਲ"},

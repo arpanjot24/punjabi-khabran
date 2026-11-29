@@ -39,7 +39,16 @@ public class TvPlayerActivity extends Activity {
 
     private boolean playingNow() { return player != null && player.getPlayWhenReady(); }
 
-    private void showChrome(boolean on) { if (top != null) top.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE); }
+    private void showChrome(boolean on) {
+        if (top == null) return;
+        top.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE);
+        if (on && Ui.tv(this)) { // a TV: the name shows for a few seconds, then the picture is clear
+            top.removeCallbacks(hideTop);
+            top.postDelayed(hideTop, 4000);
+        }
+    }
+
+    private final Runnable hideTop = () -> { if (top != null && !this.pip) top.setVisibility(android.view.View.GONE); };
 
     private void closedFromPip() { finish(); }
 
@@ -69,7 +78,38 @@ public class TvPlayerActivity extends Activity {
         else finish();
     }
 
-    @Override public void onBackPressed() { backToNews(); }
+    @Override public void onBackPressed() { if (Ui.tv(this)) finish(); else backToNews(); } // TV: back to the channels
+
+    /** The remote: ▲/▼ or CH+/CH− go to the next or previous channel; OK shows the name. */
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) { // (before the video player takes the keys)
+        if (Ui.tv(this) && e.getAction() == android.view.KeyEvent.ACTION_DOWN && remoteKey(e.getKeyCode())) return true;
+        return super.dispatchKeyEvent(e);
+    }
+
+    private boolean remoteKey(int code) {
+        int step = code == android.view.KeyEvent.KEYCODE_CHANNEL_UP || code == android.view.KeyEvent.KEYCODE_DPAD_UP ? -1
+                : code == android.view.KeyEvent.KEYCODE_CHANNEL_DOWN || code == android.view.KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
+        if (step != 0 && player != null && !pip) { zap(step); return true; }
+        if ((code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER) && top != null) {
+            showChrome(true);
+            return true;
+        }
+        return false;
+    }
+
+    private void zap(int step) {
+        java.util.List<TvChannels.Ch> all = TvChannels.current(this);
+        if (all.isEmpty()) return;
+        int at = 0;
+        String url = getIntent().getStringExtra("url");
+        for (int i = 0; i < all.size(); i++) if (all.get(i).url.equals(url)) { at = i; break; }
+        TvChannels.Ch ch = all.get(((at + step) % all.size() + all.size()) % all.size());
+        onNewIntent(new Intent(this, TvPlayerActivity.class).putExtra("url", ch.url).putExtra("name", ch.shown()));
+        if (titleView != null) titleView.setText(name);
+        showChrome(true);
+    }
+
+    private TextView titleView;
 
     @Override public void onPictureInPictureModeChanged(boolean in, android.content.res.Configuration c) {
         super.onPictureInPictureModeChanged(in, c);
@@ -127,6 +167,7 @@ public class TvPlayerActivity extends Activity {
         top.addView(back);
         TextView title = new TextView(this);
         title.setText(name == null ? "" : name);
+        titleView = title;
         title.setTextSize(19);
         title.setTextColor(Color.WHITE);
         title.setMaxLines(2);
@@ -165,6 +206,7 @@ public class TvPlayerActivity extends Activity {
         player.setMediaItem(MediaItem.fromUri(url));
         player.setPlayWhenReady(true);
         player.prepare();
+        if (Ui.tv(this)) showChrome(true);
     }
 
     /** Another channel chosen while this one plays (in the corner): switch to it. */
