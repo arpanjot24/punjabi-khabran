@@ -166,6 +166,39 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- AI summary on demand (Gemma, on the tablet) -->
+            <LinearLayout
+                android:id="@+id/aiBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="18dp"
+                android:layout_marginTop="16dp"
+                android:layout_marginEnd="18dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/aiResult"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:background="@drawable/card_bg_read"
+                    android:lineSpacingMultiplier="1.05"
+                    android:padding="14dp"
+                    android:textColor="@color/text"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/aiButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/btn_outline"
+                    android:gravity="center"
+                    android:padding="12dp"
+                    android:textColor="@color/text"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/body"
                 android:layout_width="match_parent"

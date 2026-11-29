@@ -199,6 +199,7 @@ public class MainActivity extends Activity {
         });
         ImageLoader.get(this).prune(4L * 86400000L);
         Updater.checkDaily(this); // a newer version on GitHub? (once a day)
+        AiWriter.start(this, this::redraw); // AI summaries for today's stories, if switched on
     }
 
     @Override protected void onResume() {
@@ -207,6 +208,8 @@ public class MainActivity extends Activity {
         adapter.notifyDataSetChanged(); // font size or read marks may have changed
         updateMini();
         showSpeed(); // (may have been changed on the story screen)
+        main.removeCallbacks(aiTick);
+        main.post(aiTick);
         if (!pull.isRefreshing() && repo.lastFetch() > 0 && System.currentTimeMillis() - repo.lastFetch() > STALE_MS) refresh();
     }
 
@@ -452,6 +455,7 @@ public class MainActivity extends Activity {
         }
         Ui.log("PNTiming", "bulletin planned " + bulletinNo.size() + " stories, ~" + bulletinMs / 1000 + "s");
         radio.stop();
+        Ui.askNotifications(this); // the bulletin's controls in the notification area and on the lock screen
         playingNo = new java.util.HashMap<>(bulletinNo);
         java.util.Map<String, String> heads = new java.util.HashMap<>();
         for (Segment sg : plan) if (sg.spoken) for (NewsItem n : sg.items) heads.put(n.id, n.title);
@@ -763,6 +767,36 @@ public class MainActivity extends Activity {
         ((TextView) findViewById(R.id.speedLabel)).setText("ਰਫ਼ਤਾਰ\n" + r + "x");
     }
 
+    /** Redraws the list (a new AI summary is ready, a setting changed). */
+    void redraw() { if (!isFinishing()) { adapter.notifyDataSetChanged(); main.removeCallbacks(aiTick); main.post(aiTick); } }
+
+    private final Runnable aiTick = new Runnable() {
+        @Override public void run() {
+            updateAiBar();
+            if (GemmaDownload.running() || AiWriter.running()) main.postDelayed(this, 2000);
+        }
+    };
+
+    /** The thin AI bar under the controls: download progress, or how many of today's summaries are ready. */
+    private void updateAiBar() {
+        View bar = findViewById(R.id.aiBar);
+        TextView t = findViewById(R.id.aiText);
+        android.widget.ProgressBar pb = findViewById(R.id.aiProgress);
+        if (GemmaDownload.running()) {
+            int pc = Math.max(0, GemmaDownload.percent);
+            t.setText("Gemma AI ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ · " + pc + "%");
+            pb.setProgress(pc);
+            bar.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (!Gemma.enabled(this) || AiWriter.total == 0) { bar.setVisibility(View.GONE); return; }
+        int d = Math.min(AiWriter.done, AiWriter.total), n = AiWriter.total;
+        String what = AiWriter.running() ? "AI ਸਾਰ ਲਿਖ ਰਹੀ ਹੈ" : "battery".equals(AiWriter.state) ? "AI ਸਾਰ ਰੁਕੀ ਹੈ: ਚਾਰਜਰ ਲਗਾਓ" : "AI ਸਾਰ";
+        t.setText(what + " · ਅੱਜ ਦੀਆਂ " + n + " ਵਿੱਚੋਂ " + d + " ਤਿਆਰ");
+        pb.setProgress(n == 0 ? 0 : d * 100 / n);
+        bar.setVisibility(d >= n && !AiWriter.running() ? View.GONE : View.VISIBLE); // hidden once all are done
+    }
+
     private void changeSize(int delta) {
         if (!Ui.stepScale(this, delta)) return;
         scale = Ui.scale(this);
@@ -822,6 +856,7 @@ public class MainActivity extends Activity {
                     show();
                     details.execute(() -> radio.check(onWifi())); // newer Akashvani bulletin? (downloaded on Wi-Fi)
                     details.execute(this::checkVideo);
+                    AiWriter.start(this, this::redraw); // summaries for the new stories
                 } else {
                     Toast.makeText(this, R.string.no_internet, Toast.LENGTH_LONG).show();
                     if (all.isEmpty()) empty.setText(R.string.empty);
@@ -1129,7 +1164,8 @@ public class MainActivity extends Activity {
             else s.setVisibility(View.GONE);
 
             String kind = Importance.kindLabel(n);
-            String meta = (kind != null ? kind + "  ·  " : "") + Ui.ago(n.time);
+            String meta = (kind != null ? kind + "  ·  " : "") + Ui.ago(n.time)
+                    + (repo.aiPoints(n) != null ? "  ·  AI ਸਾਰ" : "");
             if (n.english) meta += "\n" + getString(R.string.translated);
             m.setTextSize(15 * scale);
             badge.setText(n.source);

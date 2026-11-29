@@ -8,3 +8,5 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+# llama.cpp source (fetched by scripts/fetch-llama.sh)
+third_party/llama.cpp/

@@ -161,6 +161,18 @@ final class Ui {
         if (changed) prefs(c).edit().putStringSet("read", new java.util.HashSet<>(readIds)).apply();
     }
 
+    /**
+     * Android 13+ shows the app's notifications (the ਖ਼ਬਰਨਾਮਾ's controls, the AI download's progress) only after
+     * asking once. Asks the first time it is needed.
+     */
+    static void askNotifications(android.app.Activity a) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        if (a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        if (prefs(a).getBoolean("askedNotif", false)) return;
+        prefs(a).edit().putBoolean("askedNotif", true).apply();
+        a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7);
+    }
+
     /** Debug-only log line (silent in the release build). */
     static void log(String tag, String msg) { if (BuildConfig.DEBUG) android.util.Log.d(tag, msg); }
 

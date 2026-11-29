@@ -117,6 +117,62 @@ public class ArticleActivity extends Activity {
         }).start();
 
         initTts();
+        setUpAi();
+    }
+
+    // ---------------------------------------------------------------- AI summary on demand
+
+    /** "AI ਸਾਰ ਬਣਾਓ": Gemma writes this story's summary now (shown here and saved for its card). */
+    private void setUpAi() {
+        if (!Gemma.enabled(this)) return;
+        findViewById(R.id.aiBox).setVisibility(View.VISIBLE);
+        TextView btn = findViewById(R.id.aiButton);
+        List<String> have = NewsRepository.get(this).aiPoints(item);
+        if (have != null) showAi(have);
+        btn.setText(have != null ? "AI ਸਾਰ ਦੁਬਾਰਾ ਬਣਾਓ" : "AI ਸਾਰ ਬਣਾਓ (Gemma)");
+        btn.setTextSize(17 * Math.min(Ui.scale(this), 1.15f));
+        btn.setOnClickListener(v -> makeAi());
+    }
+
+    private void showAi(List<String> pts) {
+        TextView r = findViewById(R.id.aiResult);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder("AI ਸਾਰ");
+        sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, sb.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.accent)), 0, sb.length(), 0);
+        for (String p : pts) sb.append("\n●  ").append(p);
+        r.setText(sb);
+        r.setTextSize(19 * Ui.scale(this));
+        r.setVisibility(View.VISIBLE);
+    }
+
+    private boolean aiBusy;
+
+    private void makeAi() {
+        if (aiBusy) return;
+        aiBusy = true;
+        TextView btn = findViewById(R.id.aiButton);
+        btn.setEnabled(false);
+        btn.setText(AiWriter.running() ? "AI ਸਾਰ ਲਿਖ ਰਹੀ ਹੈ… (ਪਹਿਲਾਂ ਹੱਥਲਾ ਕੰਮ ਮੁਕਾ ਕੇ)" : "AI ਸਾਰ ਲਿਖ ਰਹੀ ਹੈ… (ਲਗਭਗ ਇੱਕ ਮਿੰਟ)");
+        new Thread(() -> {
+            NewsRepository repo = NewsRepository.get(this);
+            StringBuilder sb = new StringBuilder();
+            List<String> body = repo.body(item); // Punjabi text (English stories come translated)
+            if (body != null) for (String p : body) { if (sb.length() > 3000) break; sb.append(p).append('\n'); }
+            if (sb.length() < 200 && item.summary != null) sb.append(item.summary);
+            List<String> pts = sb.length() < 120 ? null : AiWriter.summarizeNow(this, item.title, sb.toString());
+            if (pts != null) repo.saveAi(item, pts);
+            main.post(() -> {
+                aiBusy = false;
+                if (isFinishing()) return;
+                btn.setEnabled(true);
+                if (pts != null) { showAi(pts); btn.setText("AI ਸਾਰ ਦੁਬਾਰਾ ਬਣਾਓ"); }
+                else {
+                    btn.setText("AI ਸਾਰ ਬਣਾਓ (Gemma)");
+                    android.widget.Toast.makeText(this, sb.length() < 120 ? "ਇਸ ਖ਼ਬਰ ਵਿੱਚ ਸਾਰ ਲਈ ਕਾਫ਼ੀ ਲਿਖਤ ਨਹੀਂ।"
+                            : "AI ਦਾ ਸਾਰ ਸਾਫ਼ ਪੰਜਾਬੀ ਵਿੱਚ ਨਹੀਂ ਬਣਿਆ। ਦੁਬਾਰਾ ਦਬਾਓ।", android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        }).start();
     }
 
     /** Public version: say it is a summary, credit the paper, and make "read the full story on their website" the main button. */
