@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
         repo = NewsRepository.get(this);
         scale = Ui.scale(this);
         list = findViewById(R.id.list);
-        Ui.readingWidth(list, 760);
+        Ui.readingWidth(list, tabletCards() ? 1100 : 760);
         empty = findViewById(R.id.empty);
         counter = findViewById(R.id.counter);
         pull = findViewById(R.id.pull);
@@ -1096,6 +1096,13 @@ public class MainActivity extends Activity {
         return out;
     }
 
+    // ---------------------------------------------------------------- tablets
+
+    /** Tablets (7 inch and up): cards with the picture on the left and the text beside it. */
+    private boolean tabletCards() { return getResources().getConfiguration().smallestScreenWidthDp >= 600; }
+
+    private int cardLayout() { return tabletCards() ? R.layout.item_news_wide : R.layout.item_news; }
+
     // ---------------------------------------------------------------- 🗣 ਬਹਿਸਾਂ
 
     private static final class DebateRow {
@@ -1164,7 +1171,7 @@ public class MainActivity extends Activity {
     /** One debate: the video's picture, channel, title, show and its time on air; ▶ ਵੇਖੋ plays it here. */
     private View debateCard(DebateRow r, View v, ViewGroup parent) {
         if (v == null) {
-            v = getLayoutInflater().inflate(R.layout.item_news, parent, false);
+            v = getLayoutInflater().inflate(cardLayout(), parent, false);
             v.findViewById(R.id.card).setClipToOutline(true);
         }
         Debates.Ep e = r.e;
@@ -1181,7 +1188,7 @@ public class MainActivity extends Activity {
         box.setVisibility(View.VISIBLE);
         ViewGroup.LayoutParams lp = box.getLayoutParams();
         int want = (int) (getResources().getDisplayMetrics().density * (scale > 1.3f ? 140 : 170));
-        if (lp.height != want) { lp.height = want; box.setLayoutParams(lp); }
+        if (!tabletCards() && lp.height != want) { lp.height = want; box.setLayoutParams(lp); }
         ImageView img = v.findViewById(R.id.image);
         ImageLoader.get(this).load(img, e.thumb(), () -> img.setImageDrawable(null));
         boolean seen = Ui.isRead(this, r.n.id);
@@ -1444,7 +1451,7 @@ public class MainActivity extends Activity {
 
         private View newsCard(NewsItem n, View v, ViewGroup parent) {
             if (v == null) {
-                v = getLayoutInflater().inflate(R.layout.item_news, parent, false);
+                v = getLayoutInflater().inflate(cardLayout(), parent, false);
                 v.findViewById(R.id.card).setClipToOutline(true); // round the picture's corners too
             }
             TextView h = v.findViewById(R.id.headline), s = v.findViewById(R.id.summary), m = v.findViewById(R.id.meta);
@@ -1470,7 +1477,7 @@ public class MainActivity extends Activity {
 
             ViewGroup.LayoutParams lp = box.getLayoutParams();
             int want = (int) (getResources().getDisplayMetrics().density * (scale > 1.3f ? 140 : 170));
-            if (lp.height != want) { lp.height = want; box.setLayoutParams(lp); }
+            if (!tabletCards() && lp.height != want) { lp.height = want; box.setLayoutParams(lp); }
             if (n.image == null) {
                 img.setImageDrawable(null);
                 img.setTag(null);
