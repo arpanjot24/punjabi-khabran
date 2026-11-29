@@ -64,11 +64,11 @@ final class Updater {
             JSONObject o = new JSONObject(sb.toString());
             String tag = o.optString("tag_name").replaceFirst("^[vV]", "");
             JSONArray assets = o.optJSONArray("assets");
-            String flavor = BuildConfig.SAFE ? "share" : "family";
             if (assets != null) for (int i = 0; i < assets.length(); i++) {
                 JSONObject a = assets.getJSONObject(i);
                 String name = a.optString("name").toLowerCase();
-                if (name.endsWith(".apk") && name.contains(flavor))
+                // the share version's APK has "share" in its name; any other APK is this (full) version
+                if (name.endsWith(".apk") && (BuildConfig.SAFE ? name.contains("share") : !name.contains("share")))
                     return new Release(tag, a.optString("browser_download_url"), a.optLong("size"), o.optString("body"));
             }
         } catch (Exception e) {
