@@ -208,7 +208,7 @@ public class ArticleActivity extends Activity {
         aiBusy = true;
         TextView btn = findViewById(R.id.aiButton);
         btn.setEnabled(false);
-        btn.setText(AiWriter.running() ? "AI ਸਾਰ ਲਿਖ ਰਹੀ ਹੈ… (ਪਹਿਲਾਂ ਹੱਥਲਾ ਕੰਮ ਮੁਕਾ ਕੇ)" : "AI ਸਾਰ ਲਿਖ ਰਹੀ ਹੈ… (ਲਗਭਗ ਇੱਕ ਮਿੰਟ)");
+        btn.setText("AI ਸਾਰ ਲਿਖ ਰਹੀ ਹੈ… (ਲਗਭਗ ਇੱਕ ਮਿੰਟ)");
         new Thread(() -> {
             NewsRepository repo = NewsRepository.get(this);
             StringBuilder sb = new StringBuilder();

@@ -34,6 +34,7 @@ final class AiWriter {
     /** A summary the reader asked for: goes before the background work (waits for the story in hand). */
     static java.util.List<String> summarizeNow(Context c, String title, String text) {
         urgent++;
+        if (running) Gemma.cancel(); // stop the background story at once: the reader's story goes first
         try {
             java.util.List<String> pts = Gemma.summarize(c.getApplicationContext(), title, text);
             if (!running) Gemma.unload();
@@ -73,7 +74,8 @@ final class AiWriter {
         state = "work";
         changed(onEach);
         int done = 0;
-        for (NewsItem n : todo) {
+        for (int i = 0; i < todo.size(); i++) {
+            NewsItem n = todo.get(i);
             if (stop || done >= PER_RUN || !Gemma.enabled(ctx)) break;
             while (urgent > 0 && !stop) Thread.sleep(500); // the reader asked for a summary: theirs first
             while (!stop && (Playback.get(ctx).active() && !Playback.get(ctx).paused())) Thread.sleep(3000); // not while reading aloud
@@ -88,7 +90,7 @@ final class AiWriter {
             Thread watch = new Thread(() -> {
                 while (!Thread.currentThread().isInterrupted()) {
                     Playback pb = Playback.get(ctx);
-                    if (pb.active() && !pb.paused()) { yielded[0] = true; Gemma.cancel(); return; }
+                    if (urgent > 0 || (pb.active() && !pb.paused())) { yielded[0] = true; Gemma.cancel(); return; }
                     try { Thread.sleep(300); } catch (InterruptedException e) { return; }
                 }
             }, "ai-yield");
@@ -96,7 +98,7 @@ final class AiWriter {
             List<String> pts = Gemma.summarize(ctx, n.title, sb.toString());
             watch.interrupt();
             if (stop) break;
-            if (yielded[0]) { Ui.log("PNAi", "paused for listening"); continue; } // not saved: tried again next time
+            if (yielded[0] || urgent > 0) { Ui.log("PNAi", "gave way"); i--; continue; } // not saved: redone once the reader's story or the listening is done
             repo.saveAi(n, pts);
             done++;
             AiWriter.done++;
