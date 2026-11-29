@@ -123,6 +123,7 @@ public class VideoActivity extends Activity {
         debate = getIntent().getStringExtra("yt") != null; // a debate from 🗣 ਬਹਿਸਾਂ, not Punjab Television
         id = debate ? getIntent().getStringExtra("yt") : PtvVideo.id(this);
         title = debate ? getIntent().getStringExtra("title") : PtvVideo.title(this);
+        if (debate) DebateTaste.opened(this, getIntent()); // the learning: what was chosen
         if (id == null) { finish(); return; }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         float d = getResources().getDisplayMetrics().density, scale = Ui.scale(this);
@@ -400,6 +401,9 @@ public class VideoActivity extends Activity {
                 // YouTube's states: 1 playing, 2 paused, 0 ended, 3 loading
                 if (s == 1 && !debate) PtvVideo.markHeard(VideoActivity.this);
                 playing = s == 1 || s == 3;
+                long now = System.currentTimeMillis(); // time actually watched (playing), for the learning
+                if (s == 1 && playSince == 0) playSince = now;
+                else if (s != 1 && playSince > 0) { playedMs += now - playSince; playSince = 0; }
                 Ui.icons(status, s == 1 ? Ui.L("🔊 ਚੱਲ ਰਹੀ ਹੈ") : s == 2 ? Ui.L("⏸ ਰੁਕੀ ਹੋਈ ਹੈ") : s == 0 ? Ui.L("ਵੀਡੀਓ ਖ਼ਤਮ ਹੋਈ।") : Ui.L("ਲੋਡ ਹੋ ਰਹੀ ਹੈ…"));
                 pauseBtn.setVisibility(View.VISIBLE);
                 Ui.icons(pauseBtn, playing ? Ui.L("⏸  ਰੋਕੋ") : Ui.L("▶  ਚਲਾਓ"));
@@ -412,7 +416,18 @@ public class VideoActivity extends Activity {
     /** The screen turned off or the app left without the small window: YouTube may not play hidden, so it pauses
      *  (🌙 keeps the sound going with the screen dark instead). */
     /** Another debate chosen while one plays in the corner: open that one instead. */
+    private long playedMs, playSince;
+
+    /** How long this debate was watched goes into the learning (once, when it is left). */
+    private void saveWatched() {
+        if (!debate || id == null) return;
+        if (playSince > 0) { playedMs += System.currentTimeMillis() - playSince; playSince = 0; }
+        DebateTaste.watched(this, id, (int) (playedMs / 1000));
+        playedMs = 0;
+    }
+
     @Override protected void onNewIntent(Intent i) {
+        saveWatched();
         super.onNewIntent(i);
         if (i.getStringExtra("yt") == null && getIntent().getStringExtra("yt") == null) return;
         setIntent(i);
@@ -425,6 +440,7 @@ public class VideoActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        saveWatched();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }

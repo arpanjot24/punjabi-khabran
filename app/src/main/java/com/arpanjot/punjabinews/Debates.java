@@ -147,6 +147,8 @@ final class Debates {
             indie("The Deshbhakt", "UCmTM_hPCeckqN3cPWtYZZcg"), indie("Sakshi Joshi", "UC5bjowP9R4q1brMuxUwSkoA"),
             indie("Shyam Meera Singh", "UCyAMoOTlfSGPxrtvh6M6wig"), indie("Punya Prasun Bajpai", "UCXCG3leC3eHChlU2OPWMk_A"),
             indie("Satya Hindi", "UCrYpceU8cvXNSqaiYC-8hJA"), indie("The Wire", "UChWtJey46brNr7qHQpN6KLQ"),
+            // Punjabi channels' own debates and talk shows
+            new Show("Punjab Television", Ui.L("ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ"), SEARCH + "Punjab Television|" + PtvVideo.CHANNEL + "|.", INDEPENDENT, INDEPENDENT, PUNJABI, "punjab television", false),
             indie("Dhruv Rathee", "UC-CSyyi47VX1lD9zyeABW3w"), indie("Article 19 India", "UC9ONsv_4hREc_3ajLMZZOSg"),
             indie("National Dastak", "UC7IdArS3MibBKFsqckq8GhQ"), indie("Bolta Hindustan", "UCBW-1-gDbevHgStfAXgbkqg"),
             indie("NewsClick", "UCOF1iS7lmNRSWVqL8N3L6kQ"), indie("Unfiltered by Samdish", "UCOtQWL2z-tFbI-mgy_Rpdgg"),
@@ -233,7 +235,7 @@ final class Debates {
             || Ui.prefs(c).getInt("debList", 0) != LIST_VERSION; }
 
     /** Goes up when the built-in channels change, so the new ones are fetched at once. */
-    private static final int LIST_VERSION = 4;
+    private static final int LIST_VERSION = 5; // (5: Punjab Television added)
 
     /** The saved list, newest first. */
     static List<Ep> saved(Context c) {
@@ -301,6 +303,126 @@ final class Debates {
             Ui.prefs(c).edit().putLong("debatesAt", System.currentTimeMillis()).putInt("debList", LIST_VERSION).apply();
         } catch (Exception ignored) { }
         return all.size() != before;
+    }
+
+    // ---------------------------------------------------------------- other channels, found by topic
+
+    /** A debate found on a channel not in the list (its show's feed holds the channel id). */
+    static final String FOUND = "found:";
+
+    private static File foundFile(Context c) { return new File(c.getFilesDir(), "debates_found.json"); }
+
+    /** The channel ids already in the list (and those switched off), so a search finds only new ones. */
+    private static java.util.Set<String> knownIds(Context c) {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (Show s : allShows(c)) {
+            Matcher m = Pattern.compile("(UC[\\w-]{22})").matcher(s.feed);
+            if (m.find()) ids.add(m.group(1));
+        }
+        return ids;
+    }
+
+    /**
+     * Full-length debates (20+ minutes, this week) on the given topics from channels not in the list: YouTube's
+     * search, one page a topic. Hindi or Punjabi titles only. Saved for the TV's "ਹੋਰ ਚੈਨਲਾਂ ਤੋਂ" row.
+     * Network: off the main thread.
+     */
+    static List<Ep> discover(Context c, List<String> topics) {
+        java.util.Set<String> known = knownIds(c), off = off(c);
+        LinkedHashMap<String, Ep> got = new LinkedHashMap<>();
+        for (String q : topics) {
+            try {
+                String page = text("https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(q + " debate", "UTF-8")
+                        + "&sp=EgQIAxgC&hl=en");
+                int a = page.indexOf("var ytInitialData = ");
+                if (a < 0) continue;
+                a += "var ytInitialData = ".length();
+                Object data = new org.json.JSONTokener(page.substring(a, page.indexOf(";</script>", a))).nextValue();
+                List<JSONObject> vs = new ArrayList<>();
+                collect(data, vs);
+                Ui.log("PNFound", "topic " + q + ": " + vs.size() + " videos");
+                for (JSONObject v : vs) {
+                    try {
+                        JSONObject run = v.getJSONObject("ownerText").getJSONArray("runs").getJSONObject(0);
+                        String id = run.getJSONObject("navigationEndpoint").getJSONObject("browseEndpoint").getString("browseId");
+                        String name = run.getString("text");
+                        if (known.contains(id) || off.contains(name)) continue;
+                        StringBuilder t = new StringBuilder();
+                        JSONArray runs = v.getJSONObject("title").getJSONArray("runs");
+                        for (int i = 0; i < runs.length(); i++) t.append(runs.getJSONObject(i).optString("text"));
+                        String title = t.toString();
+                        boolean hi = title.matches("(?s).*[\\u0900-\\u097F].*"), pa = NewsRepository.hasGurmukhi(title);
+                        if (!hi && !pa) continue;
+                        int sec = seconds(v.getJSONObject("lengthText").getString("simpleText"));
+                        if (sec < MIN_S || sec > MAX_S) continue;
+                        Show s = new Show(name, "", FOUND + id, INDEPENDENT, INDEPENDENT, pa ? PUNJABI : HINDI, name.toLowerCase(java.util.Locale.ROOT), false);
+                        Ep e = new Ep(v.getString("videoId"), title, ago(v.getJSONObject("publishedTimeText").getString("simpleText")), s, sec);
+                        JSONObject vc = v.optJSONObject("viewCountText");
+                        if (vc != null) e.views = count(vc.optString("simpleText"));
+                        if (e.views < 3000) continue; // (little-watched channels: often not real debates)
+                        if (!got.containsKey(e.vid)) got.put(e.vid, e);
+                    } catch (Exception ignored) { }
+                }
+            } catch (Exception e) { Ui.log("PNFound", "topic " + q + " failed: " + e); }
+        }
+        List<Ep> out = new ArrayList<>(got.values());
+        Ui.log("PNFound", topics + " -> " + out.size() + " new");
+        try {
+            JSONArray a = new JSONArray();
+            for (Ep e : out)
+                a.put(new JSONObject().put("v", e.vid).put("n", e.title).put("t", e.time).put("c", e.show.channel)
+                        .put("f", e.show.feed).put("l", e.show.lang).put("d", e.seconds).put("w", e.views));
+            Files.write(foundFile(c).toPath(), a.toString().getBytes(StandardCharsets.UTF_8));
+            Ui.prefs(c).edit().putLong("foundAt", System.currentTimeMillis()).apply();
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    /** True when the other channels were searched more than 3 hours ago. */
+    static boolean discoverDue(Context c) {
+        long ago = System.currentTimeMillis() - Ui.prefs(c).getLong("foundAt", 0);
+        return ago > 3 * 3600_000L || (foundFile(c).length() < 10 && ago > 20 * 60_000L); // (nothing found: again soon)
+    }
+
+    /** The debates last found on other channels (not since added or switched off). */
+    static List<Ep> found(Context c) {
+        List<Ep> out = new ArrayList<>();
+        java.util.Set<String> known = knownIds(c), off = off(c);
+        try {
+            File f = foundFile(c);
+            if (!f.exists()) return out;
+            JSONArray a = new JSONArray(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                String feed = o.getString("f"), name = o.getString("c");
+                if (known.contains(feed.substring(FOUND.length())) || off.contains(name)) continue;
+                Show s = new Show(name, "", feed, INDEPENDENT, INDEPENDENT, o.optString("l", HINDI), name.toLowerCase(java.util.Locale.ROOT), false);
+                Ep e = new Ep(o.getString("v"), o.getString("n"), o.getLong("t"), s, o.optInt("d", 0));
+                e.views = o.optLong("w", 0);
+                out.add(e);
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    private static void collect(Object o, List<JSONObject> out) throws Exception {
+        if (o instanceof JSONObject) {
+            JSONObject j = (JSONObject) o;
+            JSONObject v = j.optJSONObject("videoRenderer");
+            if (v != null) { out.add(v); return; }
+            for (java.util.Iterator<String> it = j.keys(); it.hasNext(); ) collect(j.get(it.next()), out);
+        } else if (o instanceof JSONArray) {
+            JSONArray a = (JSONArray) o;
+            for (int i = 0; i < a.length(); i++) collect(a.get(i), out);
+        }
+    }
+
+    /** A found channel watched often enough joins the reader's own channels (removable in the channel list). */
+    static void addFound(Context c, String channelId, String name) {
+        List<String[]> l = mine(c);
+        for (String[] x : l) if (x[0].equals(channelId)) return;
+        l.add(new String[]{channelId, name});
+        saveMine(c, l);
     }
 
     // ---------------------------------------------------------------- full episodes, by search

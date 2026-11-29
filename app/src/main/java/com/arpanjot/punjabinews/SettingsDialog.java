@@ -41,6 +41,13 @@ final class SettingsDialog {
                 Ui.en ? "Tap for the next voice (you'll hear it)" : "ਅਗਲੀ ਆਵਾਜ਼ ਲਈ ਦਬਾਓ (ਸੁਣਾਈ ਦੇਵੇਗੀ)", false,
                 v -> { dlg[0].dismiss(); sample(a, true, VoicePicker.next(a, true)); show(a); }));
 
+        if (Ui.tv(a)) {
+            box.addView(heading(a, Ui.L("🗣 ਬਹਿਸਾਂ")));
+            box.addView(choice(a, Ui.L("ਬਹਿਸਾਂ ਦੇ ਚੈਨਲ"), Ui.L("ਚੈਨਲ ਚਾਲੂ / ਬੰਦ ਕਰੋ, ਜਾਂ ਨਵਾਂ ਚੈਨਲ ਜੋੜੋ (ਲਿੰਕ ਜਾਂ @ਨਾਂ)"), false,
+                    v -> { dlg[0].dismiss(); DebateChannels.show(a, () -> { if (a instanceof TvHomeActivity) a.recreate(); }); }));
+            box.addView(choice(a, Ui.L("ਸਿੱਖੀ ਪਸੰਦ ਭੁਲਾਓ"), Ui.L("ਬਹਿਸਾਂ ਦੀਆਂ ਸਿਫ਼ਾਰਸ਼ਾਂ ਨਵੇਂ ਸਿਰੇ ਤੋਂ"), false,
+                    v -> { dlg[0].dismiss(); Ui.prefs(a).edit().remove("debTaste").apply(); if (a instanceof TvHomeActivity) a.recreate(); }));
+        }
         if (Ui.tv(a)) box.addView(heading(a, Ui.L("📺 ਟੀਵੀ ਸਕ੍ਰੀਨ")));
         if (Ui.tv(a)) box.addView(choice(a, Ui.L("ਟੀਵੀ ਵਾਲਾ ਘਰ ਖੋਲ੍ਹੋ"), Ui.L("ਵੱਡੀ ਸਕ੍ਰੀਨ ਲਈ: ਸੁਣਨਾ, ਬਹਿਸਾਂ ਤੇ ਲਾਈਵ ਟੀਵੀ ਵੱਡੀਆਂ ਟਾਈਲਾਂ ਵਿੱਚ (ਟੀਵੀ ਤੇ ਆਪੇ ਖੁੱਲ੍ਹਦਾ ਹੈ)"), false,
                 v -> { dlg[0].dismiss(); a.startActivity(new android.content.Intent(a, TvHomeActivity.class)); }));

@@ -1443,8 +1443,7 @@ public class MainActivity extends Activity {
         radio.stop();
         Ui.markRead(this, r.n.id);
         Likes.opened(this, r.n);
-        startActivity(new Intent(this, VideoActivity.class).putExtra("yt", r.e.vid).putExtra("title", r.e.title)
-                .putExtra("label", r.e.show.channel + " · " + r.e.show.show));
+        startActivity(DebateTaste.intent(this, r.e));
     }
 
     /** Ui.L("+ ਆਪਣਾ ਚੈਨਲ ਜੋੜੋ"): any YouTube channel's videos join the debates (and the 👍 / 👎 learning). */
@@ -1478,100 +1477,7 @@ public class MainActivity extends Activity {
         list.setSelection(0);
     }
 
-    private void channelsDialog() {
-        float d = getResources().getDisplayMetrics().density;
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int p = (int) (20 * d);
-        box.setPadding(p, (int) (8 * d), p, 0);
-        TextView help = new TextView(this);
-        help.setText(Ui.L("YouTube ਚੈਨਲ ਦਾ ਲਿੰਕ ਜਾਂ @ਨਾਂ ਲਿਖੋ (ਜਿਵੇਂ @PTCNews)। ਉਸ ਦੀਆਂ ਵੀਡੀਓ ਬਹਿਸਾਂ ਵਿੱਚ ਆਉਣਗੀਆਂ, ")
-                + Ui.L("ਅਤੇ 👍 / 👎 ਨਾਲ ਐਪ ਸਿੱਖੇਗੀ ਕਿ ਤੁਹਾਨੂੰ ਕੀ ਪਸੰਦ ਹੈ।"));
-        help.setTextSize(16);
-        help.setTextColor(getColor(R.color.text2));
-        box.addView(help);
-        // every channel: ticked when its debates are shown, and its group (tap the group to change it)
-        java.util.Set<String> off = Debates.off(this);
-        List<android.widget.CheckBox> boxes = new ArrayList<>();
-        LinearLayout quick = new LinearLayout(this);
-        String[] gs = {Debates.SPINE, Debates.SPINELESS};
-        for (String grp : gs) {
-            TextView q = new TextView(this);
-            q.setText(Debates.label(grp) + Ui.L(" · ਸਾਰੇ ਬੰਦ / ਚਾਲੂ"));
-            q.setTextSize(14);
-            q.setTextColor(getColor(R.color.accent));
-            q.setPadding(0, (int) (8 * d), (int) (16 * d), (int) (8 * d));
-            q.setOnClickListener(x -> { // switch the whole group: all on if any is off, else all off
-                boolean anyOff = false;
-                for (android.widget.CheckBox cb : boxes) if (grp.equals(Debates.groupOf(this, (String) cb.getTag())) && !cb.isChecked()) anyOff = true;
-                for (android.widget.CheckBox cb : boxes) if (grp.equals(Debates.groupOf(this, (String) cb.getTag()))) cb.setChecked(anyOff);
-            });
-            quick.addView(q);
-        }
-        quick.setOrientation(LinearLayout.VERTICAL);
-        box.addView(quick);
-        for (String ch : Debates.channels(this)) {
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            android.widget.CheckBox cb = new android.widget.CheckBox(this);
-            cb.setText(Ui.L(ch));
-            cb.setTag(ch);
-            cb.setTextSize(17);
-            cb.setChecked(!off.contains(ch));
-            row.addView(cb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            TextView grp = new TextView(this);
-            grp.setTextSize(13);
-            grp.setTextColor(getColor(R.color.meta));
-            grp.setBackgroundResource(R.drawable.btn_outline);
-            grp.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
-            grp.setText(Debates.label(Debates.groupOf(this, ch)));
-            grp.setOnClickListener(x -> { // ਰੀੜ੍ਹ ਵਾਲੇ → ਬੇ-ਰੀੜ੍ਹ → no label → …
-                String now = Debates.groupOf(this, ch);
-                String next = now.equals(Debates.SPINE) ? Debates.SPINELESS : now.equals(Debates.SPINELESS) ? "" : Debates.SPINE;
-                Debates.setGroup(this, ch, next);
-                grp.setText(Debates.label(next));
-            });
-            row.addView(grp);
-            box.addView(row);
-            boxes.add(cb);
-        }
-        android.widget.EditText in = new android.widget.EditText(this);
-        in.setHint(Ui.L("@ਚੈਨਲ ਜਾਂ youtube.com/…"));
-        in.setSingleLine(true);
-        box.addView(in);
-        AlertDialog[] dlg = new AlertDialog[1];
-        for (String[] ch : Debates.mine(this)) {
-            TextView t = new TextView(this);
-            Ui.icons(t, "✕  " + ch[1] + Ui.L("  (ਹਟਾਓ)"));
-            t.setTextSize(17);
-            t.setTextColor(getColor(R.color.text));
-            t.setPadding(0, (int) (12 * d), 0, (int) (6 * d));
-            t.setOnClickListener(x -> { Debates.removeMine(this, ch[0]); dlg[0].dismiss(); show(); });
-            box.addView(t);
-        }
-        android.widget.ScrollView sc = new android.widget.ScrollView(this);
-        sc.addView(box);
-        dlg[0] = new AlertDialog.Builder(this).setTitle(Ui.L("ਬਹਿਸਾਂ ਦੇ ਚੈਨਲ")).setView(sc)
-                .setPositiveButton(Ui.L("ਠੀਕ ਹੈ"), (di, w) -> {
-                    java.util.Set<String> nowOff = new java.util.HashSet<>();
-                    for (android.widget.CheckBox cb : boxes) if (!cb.isChecked()) nowOff.add((String) cb.getTag());
-                    if (!nowOff.equals(Debates.off(this))) { Debates.setOff(this, nowOff); show(); }
-                    String s = in.getText().toString();
-                    if (s.trim().isEmpty()) return;
-                    Toast.makeText(this, Ui.L("ਚੈਨਲ ਲੱਭ ਰਹੇ ਹਾਂ…"), Toast.LENGTH_SHORT).show();
-                    new Thread(() -> {
-                        String name = Debates.addMine(getApplicationContext(), s);
-                        if (name != null) Debates.refresh(getApplicationContext());
-                        main.post(() -> {
-                            if (isFinishing()) return;
-                            Toast.makeText(this, name != null ? name + Ui.L(" ਜੋੜ ਦਿੱਤਾ।") : Ui.L("ਇਹ ਚੈਨਲ ਨਹੀਂ ਮਿਲਿਆ। ਲਿੰਕ ਜਾਂ @ਨਾਂ ਚੈੱਕ ਕਰੋ।"),
-                                    Toast.LENGTH_LONG).show();
-                            show();
-                        });
-                    }, "add-channel").start();
-                })
-                .setNegativeButton(Ui.L("ਬੰਦ ਕਰੋ"), null).show();
-    }
+    private void channelsDialog() { DebateChannels.show(this, this::show); }
 
     /** Ui.L("🔴 Aaj Tak · Halla Bol · ਸ਼ਾਮ 6–7 ਵਜੇ"): opens the channel's live stream. */
     private View liveRow(LiveShow l, View v) {
