@@ -76,12 +76,18 @@ public class MainActivity extends Activity {
         Headline(NewsItem n, int no) { this.n = n; this.no = no; this.w = words(n.title); }
     }
 
-    /** The line already showing this story (another paper's version of it), or null. */
+    /** The line already showing this topic (another paper's version of it, or the same event), or null. */
     private static Headline sameAs(List<Headline> shown, NewsItem n) {
-        Set<String> w = words(n.title);
-        for (Headline h : shown) if (sameStory(w, h.w)) return h;
+        for (Headline h : shown) if (topicIx != null ? Topics.same(topicIx, n, h.n) : sameStory(words(n.title), h.w)) return h;
         return null;
     }
+
+    /** The day's words (which are rare, so name a story), made with each plan. */
+    private static Topics.Index topicIx;
+    /** Each ਸੁਰਖ਼ੀਆਂ line's other papers on the same topic (by the line's story id): their extra facts are told too. */
+    static java.util.Map<String, List<NewsItem>> topicMates = new java.util.HashMap<>();
+    /** The other papers of the story just opened (the story page adds their extra facts). */
+    static List<NewsItem> openedMates;
 
     /** The Ui.L("▶ ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ") button row at the top of ਸੁਰਖ਼ੀਆਂ. */
     private static final Object BULLETIN_BUTTON = new Object();
@@ -327,6 +333,7 @@ public class MainActivity extends Activity {
         // the story screen has its own reader: a card being read stops (and the story carries on from the same
         // point there); the ਖ਼ਬਰਨਾਮਾ waits (▶ carries on later)
         resumeAt = speaker.isSpeaking(n.id) ? speaker.cardNow(n.id) : null;
+        openedMates = topicMates.get(n.id);
         if (resumeAt != null) resumeAt = resumeAt.replaceAll("⟦[^⟧]*⟧", "");
         if (playback.bulletin()) playback.pause(); else speaker.stop();
         Ui.markRead(this, n.id);
@@ -410,7 +417,14 @@ public class MainActivity extends Activity {
         String meta = (kind != null ? kind + "  ·  " : "") + Ui.L(n.source) + "  ·  " + Ui.ago(n.time);
         if (!Ui.en && n.english && NewsRepository.hasGurmukhi(n.title)) meta += "  ·  " + getString(R.string.translated);
         else if (!Ui.en && n.english) meta += "  ·  ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ (ਮੁਫ਼ਤ ਅਨੁਵਾਦ ਦੀ ਹੱਦ ਪੂਰੀ)";
-        if (!h.more.isEmpty()) meta += "  ·  +" + h.more.size() + Ui.L(" ਹੋਰ ਅਖ਼ਬਾਰ");
+        if (!h.more.isEmpty()) {
+            meta += "  ·  +" + h.more.size() + Ui.L(" ਹੋਰ ਅਖ਼ਬਾਰ");
+            List<String[]> ex = Topics.extras(n, h.more, 2);
+            if (!ex.isEmpty()) {
+                meta += "\n" + Ui.L("ਹੋਰ ਅਖ਼ਬਾਰਾਂ ਤੋਂ:");
+                for (String[] e : ex) meta += "\n•  " + e[0] + "  (" + Ui.L(e[1]) + ")";
+            }
+        }
         m.setText(meta);
         m.setTextSize(14 * scale);
         v.setOnClickListener(x -> open(n));
@@ -620,6 +634,7 @@ public class MainActivity extends Activity {
      * read again. Only established sources are read out.
      */
     private void buildPlan(List<NewsItem> today, java.util.Map<NewsItem, Double> score) {
+        topicIx = new Topics.Index(today);
         plan.clear();
         bulletinNo.clear();
         heardToday = 0;
@@ -680,6 +695,7 @@ public class MainActivity extends Activity {
         final long maxMs = deep ? 2 * MAX_BULLETIN_MS : MAX_BULLETIN_MS;
         List<NewsItem> leftOver = new ArrayList<>();
         List<Set<String>> picked = new ArrayList<>(); // so two papers' versions of a story are not both read
+        List<NewsItem> pickedN = new ArrayList<>();   // (nor two stories of the same topic)
         for (Segment sg : spoken) {
             long budget = (deep ? sg.budgetMs * 2 : sg.budgetMs) + spare, used = 0;
             for (NewsItem n : sg.pool) {
@@ -687,6 +703,7 @@ public class MainActivity extends Activity {
                 Set<String> w = words(n.title);
                 boolean twice = false;
                 for (Set<String> p : picked) if (sameStory(w, p)) { twice = true; break; }
+                if (!twice) for (NewsItem p : pickedN) if (Topics.same(topicIx, n, p)) { twice = true; break; }
                 if (twice) { leftOver.add(n); continue; }
                 long est = estimateMs(n, deep ? DEEP_POINTS : k < sg.deep ? 2 : 1) + (k == 0 ? 2500 : 0); // + the part's intro
                 boolean must = k < sg.atLeast && (sg == good || rank.get(n) > 0);
@@ -694,6 +711,7 @@ public class MainActivity extends Activity {
                 if ((must || worth) && total + est <= maxMs) {
                     sg.items.add(n);
                     picked.add(w);
+                    pickedN.add(n);
                     used += est;
                     total += est;
                 } else {
@@ -786,6 +804,10 @@ public class MainActivity extends Activity {
                     say.add(Speech.slow(head));
                     List<String> g = Ui.en && n.english ? englishGist(n, points) : gist(n, points);
                     for (String p : g) { say.add(Speech.pause(350)); say.add(p); }
+                    for (String[] e : Topics.extras(n, topicMates.get(n.id), deepBulletin() ? 2 : 1)) {
+                        say.add(Speech.pause(350));
+                        say.add(Ui.L("ਹੋਰ ਅਖ਼ਬਾਰਾਂ ਮੁਤਾਬਕ, ") + e[0] + (NewsRepository.hasGurmukhi(e[0]) ? "।" : "."));
+                    }
                     say.add(Speech.pause(900));
                     return new Speaker.Item(n.id, say);
                 }
@@ -1076,15 +1098,15 @@ public class MainActivity extends Activity {
                 rows.add(VIDEO_BUTTON); // hidden until Punjab Television's newest video is known
                 storyNo.add(0);
                 List<Headline> shownLines = new ArrayList<>();
+                java.util.Map<String, List<NewsItem>> mates = new java.util.HashMap<>();
                 for (Segment sg : plan) {
                     if (sg.items.isEmpty()) continue;
                     rows.add(sg.header);
                     storyNo.add(storyCount);
                     for (NewsItem n : sg.items) {
-                        if (!sg.spoken) { // other papers' versions of a story already listed: on that line
-                            Headline h = sameAs(shownLines, n);
-                            if (h != null) { h.more.add(n); continue; }
-                        }
+                        // other papers on a topic already listed: joined to that line (their extra facts with it)
+                        Headline h = sameAs(shownLines, n);
+                        if (h != null) { h.more.add(n); mates.put(h.n.id, h.more); continue; }
                         int no = ++storyCount;
                         sg.numbers.add(no);
                         if (sg.spoken) bulletinNo.put(n.id, no);
@@ -1094,6 +1116,7 @@ public class MainActivity extends Activity {
                         storyNo.add(no);
                     }
                 }
+                topicMates = mates; // (the bulletin and the story page use them)
             }
             Ui.log("PNTiming", "plan " + (SystemClock.uptimeMillis() - t0) + "ms, today " + today.size()
                     + ", heard " + heardToday + ", bulletin " + bulletinNo.size() + " stories ~" + bulletinMs / 1000 + "s");
@@ -1234,7 +1257,7 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- tablets
 
     /** Tablets (7 inch and up): cards with the picture on the left and the text beside it. */
-    private boolean tabletCards() { return getResources().getConfiguration().smallestScreenWidthDp >= 600; }
+    private boolean tabletCards() { return Ui.tv(this) || getResources().getConfiguration().smallestScreenWidthDp >= 600; }
 
     /** Phones (about 6 inch): the top row's buttons and names a size smaller, so all of it fits the width. */
     private void compactTop() {
@@ -1276,7 +1299,7 @@ public class MainActivity extends Activity {
     private int cardLayout() { return tabletCards() ? R.layout.item_news_wide : R.layout.item_news; }
 
     /** A tablet held sideways (or a TV): two cards side by side, the same height, with an even gap. */
-    private boolean twoColumns() { return tabletCards() && getResources().getConfiguration().screenWidthDp >= 1000; }
+    private boolean twoColumns() { return Ui.tv(this) || (tabletCards() && getResources().getConfiguration().screenWidthDp >= 1000); }
 
     private static final class Pair {
         final Object a, b;

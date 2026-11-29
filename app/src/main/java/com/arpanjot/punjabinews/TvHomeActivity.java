@@ -159,7 +159,10 @@ public class TvHomeActivity extends Activity {
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setBackgroundResource(R.drawable.tile_bg);
         t.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (14 * d));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (280 * d), (int) (170 * d));
+        // four tiles fill a row edge to edge (the screen less its margins)
+        int w = (int) ((getResources().getDisplayMetrics().widthPixels - findViewById(android.R.id.content).getPaddingLeft() * 2
+                - (2 * 32 + 2 * 6 + 4 * 16) * d) / 4);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max((int) (200 * d), w), (int) (170 * d));
         lp.setMargins((int) (8 * d), 0, (int) (8 * d), 0);
         t.setLayoutParams(lp);
         t.setTag(tag);

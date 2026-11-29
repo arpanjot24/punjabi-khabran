@@ -10,6 +10,7 @@ import android.speech.tts.UtteranceProgressListener;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -72,7 +73,7 @@ public class ArticleActivity extends Activity {
         speed = findViewById(R.id.speed);
         audio = findViewById(R.id.audio);
         scroll = findViewById(R.id.scroll);
-        Ui.readingWidth(scroll, 760);
+        if (Ui.tv(this)) sideBySide(); else Ui.readingWidth(scroll, 760);
         followBtn = findViewById(R.id.followBtn);
         follow = new Follow(this::catchUp);
         showFollow();
@@ -137,7 +138,9 @@ public class ArticleActivity extends Activity {
             if (enHead != null && !NewsRepository.hasGurmukhi(enHead)) main.post(() -> { if (!isFinishing()) headline.setText(enHead); });
             // public version: only the key points are shown (and read aloud); the full story is on the paper's website
             List<String> kp = BuildConfig.SAFE ? repo.keyPoints(item) : null;
-            final List<String> p = BuildConfig.SAFE ? (kp != null ? kp : new ArrayList<>()) : full;
+            // a ਸੁਰਖ਼ੀਆਂ topic: what the other papers add, after the story (read aloud with it)
+            final List<String> p = BuildConfig.SAFE ? (kp != null ? kp : new ArrayList<>())
+                    : Topics.withExtras(full, item, MainActivity.openedMates);
             main.post(() -> {
                 if (isFinishing()) return;
                 if (!p.isEmpty()) paParas = p;
@@ -174,6 +177,24 @@ public class ArticleActivity extends Activity {
     // ---------------------------------------------------------------- 🌐 Translate (one story, in English)
 
     /** The story's paragraphs as shown: bullet points in the public version, plain paragraphs otherwise. */
+    /** A TV: the picture fills the left part of the screen, the story (and its buttons) the right. */
+    private void sideBySide() {
+        ImageView img = findViewById(R.id.image);
+        ((android.view.ViewGroup) img.getParent()).removeView(img);
+        android.view.ViewGroup root = (android.view.ViewGroup) scroll.getParent();
+        int at = root.indexOfChild(scroll);
+        root.removeView(scroll);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0.4f);
+        il.setMargins(0, (int) (12 * d), (int) (28 * d), (int) (12 * d));
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        row.addView(img, il); // (no picture: the story takes the whole width)
+        row.addView(scroll, new LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0.6f));
+        root.addView(row, at, new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+    }
+
     private static String bodyText(List<String> p) {
         if (!BuildConfig.SAFE) return String.join("\n\n", p);
         StringBuilder sb = new StringBuilder();

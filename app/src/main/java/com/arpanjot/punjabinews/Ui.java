@@ -85,7 +85,7 @@ final class Ui {
         return Math.max(0, Math.min(SCALES.length - 1, i));
     }
 
-    static float scale(Context c) { return SCALES[scaleIndex(c)]; }
+    static float scale(Context c) { return SCALES[scaleIndex(c)] * (tv(c) ? 1.12f : 1f); } // a TV is read from further away
 
     /** Changes the font size one step. Returns false when already at the end. */
     static boolean stepScale(Context c, int delta) {
@@ -269,7 +269,7 @@ final class Ui {
         if (!tv(a)) return;
         float d = a.getResources().getDisplayMetrics().density;
         android.view.View content = a.findViewById(android.R.id.content);
-        content.setPadding((int) (36 * d), (int) (20 * d), (int) (36 * d), (int) (20 * d));
+        content.setPadding((int) (24 * d), (int) (14 * d), (int) (24 * d), (int) (14 * d));
         tvRing(a.getWindow().getDecorView());
     }
 

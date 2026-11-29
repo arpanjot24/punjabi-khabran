@@ -116,6 +116,7 @@ final class Lang {
           "Aaj Ki Baat (ਰਜਤ ਸ਼ਰਮਾ)", "Aaj Ki Baat (Rajat Sharma)", "Aar Paar (ਆਰ ਪਾਰ)", "Aar Paar",
           "Seedha Sawal (ਸੀਧਾ ਸਵਾਲ)", "Seedha Sawal", "Rashtravad (ਰਾਸ਼ਟਰਵਾਦ)", "Rashtravad", "Brahmastra (ਬ੍ਰਹਮਾਸਤਰ)", "Brahmastra");
         // ---- story screen
+        p("ਹੋਰ ਅਖ਼ਬਾਰਾਂ ਤੋਂ:", "From other papers:", "ਹੋਰ ਅਖ਼ਬਾਰਾਂ ਮੁਤਾਬਕ, ", "Other papers add: ");
         p("ਆਵਾਜ਼ ", "Voice ", " · ਬਦਲੋ", " · change", "ਪੂਰੀ ਖ਼ਬਰ ਨਹੀਂ ਮਿਲੀ। ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।", "Couldn't get the full story. Press the button below.",
           "ਇਹ ਖ਼ਬਰ ਦਾ ਛੋਟਾ ਰੂਪ ਹੈ। ਪੂਰੀ ਖ਼ਬਰ ਲਈ ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।", "This is a short version. For the full story, press the button below.",
           "ਸਾਰ", "Summary", "ਸਾਰ ਦਿਖਾਓ", "Show summary", "ਇਸ ਖ਼ਬਰ ਵਿੱਚ ਸਾਰ ਲਈ ਕਾਫ਼ੀ ਲਿਖਤ ਨਹੀਂ।", "This story is too short to summarise.",
