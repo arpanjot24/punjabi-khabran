@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
         repo = NewsRepository.get(this);
         scale = Ui.scale(this);
         list = findViewById(R.id.list);
-        Ui.readingWidth(list, tabletCards() ? 1100 : 760);
+        Ui.readingWidth(list, twoColumns() ? 1700 : tabletCards() ? 1100 : 760);
         empty = findViewById(R.id.empty);
         counter = findViewById(R.id.counter);
         pull = findViewById(R.id.pull);
@@ -212,7 +212,8 @@ public class MainActivity extends Activity {
         findViewById(R.id.settings).setOnClickListener(v -> SettingsDialog.show(this));
         TextView tvb = findViewById(R.id.tvButton);
         if (BuildConfig.SAFE) tvb.setVisibility(View.GONE);
-        else { Ui.icons(tvb, "📺 ਟੀਵੀ"); tvb.setOnClickListener(v -> openTv()); }
+        else { Ui.icons(tvb, tabletCards() ? "📺 ਟੀਵੀ" : "📺"); tvb.setOnClickListener(v -> openTv()); }
+        if (!tabletCards()) compactTop();
         findViewById(R.id.slowerAll).setOnClickListener(v -> changeSpeed(-1));
         findViewById(R.id.fasterAll).setOnClickListener(v -> changeSpeed(1));
         showSpeed();
@@ -869,15 +870,16 @@ public class MainActivity extends Activity {
         for (int i = 0; i < TAB_NAMES.length; i++) {
             TextView t = new TextView(this);
             Ui.icons(t, TAB_NAMES[i]);
-            t.setTextSize(20);
+            boolean big = tabletCards();
+            t.setTextSize(big ? 20 : 16);
             t.setGravity(Gravity.CENTER);
-            t.setPadding((int) (18 * d), 0, (int) (18 * d), 0);
+            t.setPadding((int) ((big ? 18 : 13) * d), 0, (int) ((big ? 18 : 13) * d), 0);
             boolean on = i == tab;
             t.setBackgroundResource(on ? R.drawable.tab_on : R.drawable.tab_off);
             t.setTextColor(on ? 0xFFFFFFFF : 0xFF000000);
             Ui.face(t, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (48 * d));
-            lp.setMarginEnd((int) (8 * d));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) ((big ? 48 : 40) * d));
+            lp.setMarginEnd((int) ((big ? 8 : 6) * d));
             final int idx = i;
             t.setOnClickListener(v -> {
                 if (TAB_CATS[idx] == ARCHIVE) { openArchive(); return; }
@@ -1015,6 +1017,7 @@ public class MainActivity extends Activity {
             }
             if (!lekh) { rows.add(ARCHIVE_BUTTON); storyNo.add(storyCount); }
         }
+        pairUp();
         boolean none = storyCount == 0;
         list.setVisibility(none ? View.GONE : View.VISIBLE);
         empty.setVisibility(none ? View.VISIBLE : View.GONE);
@@ -1093,6 +1096,10 @@ public class MainActivity extends Activity {
         List<NewsItem> out = new ArrayList<>();
         if (r instanceof NewsItem) out.add((NewsItem) r);
         else if (r instanceof Headline) out.add(((Headline) r).n);
+        else if (r instanceof Pair) {
+            if (((Pair) r).a instanceof NewsItem) out.add((NewsItem) ((Pair) r).a);
+            if (((Pair) r).b instanceof NewsItem) out.add((NewsItem) ((Pair) r).b);
+        }
         return out;
     }
 
@@ -1101,7 +1108,68 @@ public class MainActivity extends Activity {
     /** Tablets (7 inch and up): cards with the picture on the left and the text beside it. */
     private boolean tabletCards() { return getResources().getConfiguration().smallestScreenWidthDp >= 600; }
 
+    /** Phones (about 6 inch): the top row's buttons and names a size smaller, so all of it fits the width. */
+    private void compactTop() {
+        float d = getResources().getDisplayMetrics().density;
+        for (int id : new int[]{R.id.smaller, R.id.bigger, R.id.slowerAll, R.id.fasterAll, R.id.tvButton}) {
+            TextView b = findViewById(id);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
+            lp.width = (int) (40 * d);
+            lp.height = (int) (38 * d);
+            if (lp.getMarginStart() > 0) lp.setMarginStart((int) (4 * d));
+            b.setLayoutParams(lp);
+            b.setPadding(0, 0, 0, 0);
+            b.setTextSize(id == R.id.smaller ? 14 : id == R.id.tvButton ? 16 : 18);
+        }
+        View gear = findViewById(R.id.settings);
+        ViewGroup.MarginLayoutParams g = (ViewGroup.MarginLayoutParams) gear.getLayoutParams();
+        g.width = g.height = (int) (38 * d);
+        g.setMarginStart((int) (4 * d));
+        gear.setLayoutParams(g);
+        gear.setPadding((int) (7 * d), (int) (7 * d), (int) (7 * d), (int) (7 * d));
+        ViewGroup row = (ViewGroup) gear.getParent();
+        row.setPadding((int) (10 * d), row.getPaddingTop(), (int) (6 * d), row.getPaddingBottom());
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View c = row.getChildAt(i);
+            if (c instanceof TextView && c.getId() != R.id.smaller && c.getId() != R.id.bigger && c.getId() != R.id.slowerAll
+                    && c.getId() != R.id.fasterAll && c.getId() != R.id.tvButton) {
+                ((TextView) c).setTextSize(12); // the names "ਅੱਖਰ", "ਰਫ਼ਤਾਰ"
+                ((ViewGroup.MarginLayoutParams) c.getLayoutParams()).setMarginEnd((int) (4 * d));
+            }
+        }
+    }
+
     private int cardLayout() { return tabletCards() ? R.layout.item_news_wide : R.layout.item_news; }
+
+    /** A tablet held sideways (or a TV): two cards side by side, the same height, with an even gap. */
+    private boolean twoColumns() { return tabletCards() && getResources().getConfiguration().screenWidthDp >= 1000; }
+
+    private static final class Pair {
+        final Object a, b;
+        Pair(Object a, Object b) { this.a = a; this.b = b; }
+    }
+
+    private static boolean isCard(Object o) { return o instanceof NewsItem || o instanceof DebateRow; }
+
+    /** Neighbouring cards share a row. */
+    private void pairUp() {
+        if (!twoColumns()) return;
+        List<Object> r2 = new ArrayList<>();
+        List<Integer> s2 = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            Object o = rows.get(i);
+            if (isCard(o) && i + 1 < rows.size() && isCard(rows.get(i + 1))) {
+                r2.add(new Pair(o, rows.get(i + 1)));
+                s2.add(storyNo.get(i + 1));
+                i++;
+            } else {
+                r2.add(o);
+                s2.add(storyNo.get(i));
+            }
+        }
+        rows.clear(); rows.addAll(r2);
+        storyNo.clear(); storyNo.addAll(s2);
+    }
 
     // ---------------------------------------------------------------- 🗣 ਬਹਿਸਾਂ
 
@@ -1419,12 +1487,12 @@ public class MainActivity extends Activity {
         @Override public int getCount() { return rows.size(); }
         @Override public Object getItem(int i) { return rows.get(i); }
         @Override public long getItemId(int i) { return i; }
-        @Override public int getViewTypeCount() { return 10; }
+        @Override public int getViewTypeCount() { return 11; }
         @Override public int getItemViewType(int i) {
             Object r = rows.get(i);
             return r instanceof String ? 0 : r instanceof Headline ? 2 : r instanceof Freebies ? 3 : r == BULLETIN_BUTTON ? 4
                     : r == ARCHIVE_BUTTON ? 5 : r == RADIO_BUTTON ? 6 : r == VIDEO_BUTTON ? 7 : r instanceof DebateRow ? 8
-                    : r instanceof LiveShow || r == ADD_CHANNEL ? 9 : 1;
+                    : r instanceof LiveShow || r == ADD_CHANNEL ? 9 : r instanceof Pair ? 10 : 1;
         }
         @Override public boolean isEnabled(int i) { return false; } // rows handle their own taps
 
@@ -1439,6 +1507,7 @@ public class MainActivity extends Activity {
             if (row instanceof DebateRow) return debateCard((DebateRow) row, v, parent);
             if (row instanceof LiveShow) return liveRow((LiveShow) row, v);
             if (row == ADD_CHANNEL) return addChannelRow(v);
+            if (row instanceof Pair) return pairRow((Pair) row, v, parent);
             if (row instanceof String) {
                 if (v == null) v = getLayoutInflater().inflate(R.layout.item_day, parent, false);
                 TextView t = (TextView) v;
@@ -1447,6 +1516,41 @@ public class MainActivity extends Activity {
                 return v;
             }
             return newsCard((NewsItem) row, v, parent);
+        }
+
+        /** Two cards in one row, stretched to the same height; each half keeps its card for reuse. */
+        private View pairRow(Pair p, View v, ViewGroup parent) {
+            LinearLayout row;
+            if (v == null) {
+                row = new LinearLayout(MainActivity.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setBaselineAligned(false);
+                int gap = (int) (10 * getResources().getDisplayMetrics().density);
+                for (int k = 0; k < 2; k++) {
+                    android.widget.FrameLayout f = new android.widget.FrameLayout(MainActivity.this);
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+                    if (k == 0) lp.setMarginEnd(gap); else lp.setMarginStart(gap);
+                    row.addView(f, lp);
+                }
+            } else row = (LinearLayout) v;
+            for (int k = 0; k < 2; k++) {
+                Object o = k == 0 ? p.a : p.b;
+                android.widget.FrameLayout f = (android.widget.FrameLayout) row.getChildAt(k);
+                String kind = o instanceof NewsItem ? "news" : "debate";
+                View old = f.getChildCount() > 0 ? f.getChildAt(0) : null;
+                if (old != null && !kind.equals(old.getTag(R.id.card))) old = null;
+                View nv = o instanceof NewsItem ? newsCard((NewsItem) o, old, f) : debateCard((DebateRow) o, old, f);
+                nv.setTag(R.id.card, kind);
+                if (nv != old) {
+                    f.removeAllViews();
+                    f.addView(nv, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    View card = nv.findViewById(R.id.card);
+                    ViewGroup.LayoutParams clp = card.getLayoutParams();
+                    clp.height = ViewGroup.LayoutParams.MATCH_PARENT; // both cards as tall as the taller one
+                    card.setLayoutParams(clp);
+                }
+            }
+            return row;
         }
 
         private View newsCard(NewsItem n, View v, ViewGroup parent) {
