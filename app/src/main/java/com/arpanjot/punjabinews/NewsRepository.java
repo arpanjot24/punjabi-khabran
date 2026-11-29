@@ -112,7 +112,7 @@ final class NewsRepository {
     private List<NewsItem> items;
 
     static synchronized NewsRepository get(Context c) {
-        if (instance == null) instance = new NewsRepository(c.getApplicationContext());
+        if (instance == null) { instance = new NewsRepository(c.getApplicationContext()); Likes.init(c); }
         return instance;
     }
 
@@ -584,9 +584,14 @@ final class NewsRepository {
 
     private File aiFile(String id) { return new File(aiDir(), Integer.toHexString(id.hashCode()) + "_" + id.length() + ".txt"); }
 
-    /** Gemma's points for a story, if written and the AI summaries are switched on. */
+    /** Gemma's points for a story, if written and the AI summaries are switched on (cards, bulletin). */
     List<String> aiPoints(NewsItem n) {
         if (!Ui.prefs(appCtx()).getBoolean("gemma", false)) return null;
+        return aiSaved(n);
+    }
+
+    /** Gemma's points for a story if ever written (the story screen shows them even with the AI switched off). */
+    List<String> aiSaved(NewsItem n) {
         File f = aiFile(n.id);
         if (!f.exists() || f.length() < 10) return null;
         try {
@@ -624,6 +629,11 @@ final class NewsRepository {
     List<String> keyPoints(NewsItem n) {
         List<String> ai = aiPoints(n); // a summary written by Gemma on this tablet, when switched on
         if (ai != null) return ai;
+        return plainPoints(n);
+    }
+
+    /** The app's own summary: the story's most important sentences (no AI). */
+    List<String> plainPoints(NewsItem n) {
         List<String> hit = points.get(n.id);
         if (hit != null) return hit;
         List<String> paras = readBody(n.id);

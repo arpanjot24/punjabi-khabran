@@ -334,6 +334,7 @@ final class Importance {
                 && (text.contains("ਭਾਰਤ") || text.contains("ਟੀਮ ਇੰਡੀਆ") || text.contains("India"))) s += 3;
         long age = System.currentTimeMillis() - n.time;
         if (age < 12 * 3600000L) s += 1;
+        s += Likes.boost(n); // what this reader likes / dislikes
         return s;
     }
 

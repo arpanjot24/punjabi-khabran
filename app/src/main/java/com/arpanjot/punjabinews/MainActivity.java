@@ -202,9 +202,12 @@ public class MainActivity extends Activity {
         AiWriter.start(this, this::redraw); // AI summaries for today's stories, if switched on
     }
 
+    private int likesSeen = Likes.version;
+
     @Override protected void onResume() {
         super.onResume();
         scale = Ui.scale(this);
+        if (likesSeen != Likes.version) { likesSeen = Likes.version; show(); } // a ਪਸੰਦ / ਨਾਪਸੰਦ re-sorts the lists
         adapter.notifyDataSetChanged(); // font size or read marks may have changed
         updateMini();
         showSpeed(); // (may have been changed on the story screen)

@@ -133,6 +133,26 @@ final class Gemma {
      * Up to three short Punjabi points summing up a Punjabi story, or null if the model is not ready or its answer
      * fails the safety check (another language or script mixed in, or not three clean points).
      */
+    /** The story's 4 main topics as single Punjabi words (ਕਿਸਾਨ, ਪਾਣੀ, …), or null. */
+    static List<String> topics(Context c, String title, String summary) {
+        if (!load(c)) return null;
+        String prompt = "Here is a Punjabi news headline. List its 4 main topics (people, places, subjects) as single "
+                + "Punjabi words in Gurmukhi script that would appear in other news about the same thing, "
+                + "one per line, nothing else.\n\nHeadline: " + title
+                + (summary.isEmpty() ? "" : "\n" + (summary.length() > 400 ? summary.substring(0, 400) : summary));
+        String ans;
+        synchronized (Gemma.class) { ans = nativeAsk(prompt, 60); }
+        if (ans == null) return null;
+        List<String> out = new ArrayList<>();
+        for (String line : ans.split("[\n,]")) {
+            String l = line.replaceAll("^[\\s*•\\-–·0-9.)]+", "").replace("**", "").trim();
+            if (l.isEmpty() || l.contains(" ") || l.codePointCount(0, l.length()) < 2 || !clean(l)) continue;
+            out.add(l);
+            if (out.size() == 4) break;
+        }
+        return out.isEmpty() ? null : out;
+    }
+
     static List<String> summarize(Context c, String title, String body) {
         if (!load(c)) return null;
         String text = body.length() > 3000 ? body.substring(0, 3000) : body;

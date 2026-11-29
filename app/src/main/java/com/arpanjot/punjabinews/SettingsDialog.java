@@ -48,16 +48,26 @@ final class SettingsDialog {
         String why = Gemma.unsupported(a);
         box.addView(choice(a, (aiOn ? "✓ " : "  ") + "AI ਸਾਰ ਚਾਲੂ",
                 why != null ? why
-                        : Gemma.installed(a) ? "ਖ਼ਬਰਾਂ ਦਾ ਛੋਟਾ ਸਾਰ AI ਲਿਖਦੀ ਹੈ, ਪਿੱਛੇ ਹੀ ਪਿੱਛੇ (ਚਾਰਜ ਹੁੰਦਿਆਂ ਜਾਂ 40% ਤੋਂ ਵੱਧ ਬੈਟਰੀ ਤੇ)।"
+                        : Gemma.installed(a) ? "ਅੱਜ ਦੀਆਂ 10 ਸਭ ਤੋਂ ਅਹਿਮ ਖ਼ਬਰਾਂ ਦਾ ਸਾਰ AI ਪਿੱਛੇ ਹੀ ਪਿੱਛੇ ਲਿਖਦੀ ਹੈ (ਚਾਰਜ ਹੁੰਦਿਆਂ ਜਾਂ 40% ਤੋਂ ਵੱਧ ਬੈਟਰੀ ਤੇ)। ਬਾਕੀ ਕਿਸੇ ਵੀ ਖ਼ਬਰ ਵਿੱਚ 'AI ਸਾਰ' ਬਟਨ ਦਬਾਓ।"
                         : "ਖ਼ਬਰਾਂ ਦਾ ਛੋਟਾ ਸਾਰ AI ਲਿਖਦੀ ਹੈ। ਪਹਿਲੀ ਵਾਰ 4.5 GB ਡਾਊਨਲੋਡ ਹੋਵੇਗਾ (Wi-Fi ਤੇ, ਲਗਭਗ 15–30 ਮਿੰਟ)।",
                 aiOn, v -> {
                     dlg[0].dismiss();
                     if (why != null) { Toast.makeText(a, why, Toast.LENGTH_LONG).show(); return; }
                     if (Gemma.installed(a)) setAi(a, true); else downloadGemma(a);
                 }));
-        box.addView(choice(a, (aiOn ? "  " : "✓ ") + "AI ਸਾਰ ਬੰਦ", "ਆਮ ਸਾਰ (ਖ਼ਬਰ ਦੇ ਆਪਣੇ ਵਾਕ)।", !aiOn, v -> {
+        box.addView(choice(a, (aiOn ? "  " : "✓ ") + "AI ਸਾਰ ਬੰਦ", "ਕਾਰਡਾਂ ਤੇ ਆਮ ਸਾਰ (ਖ਼ਬਰ ਦੇ ਆਪਣੇ ਵਾਕ)। ਖ਼ਬਰ ਖੋਲ੍ਹ ਕੇ 'AI ਸਾਰ' ਫਿਰ ਵੀ ਮਿਲੇਗਾ।", !aiOn, v -> {
             dlg[0].dismiss();
             setAi(a, false);
+        }));
+
+        box.addView(heading(a, "ਤੁਹਾਡੀ ਪਸੰਦ"));
+        box.addView(choice(a, "ਪਸੰਦ / ਨਾਪਸੰਦ ਭੁਲਾਓ", Likes.any(a)
+                ? "ਖ਼ਬਰਾਂ ਤੁਹਾਡੀ ਪਸੰਦ ਮੁਤਾਬਕ ਉੱਪਰ-ਹੇਠਾਂ ਹੋ ਰਹੀਆਂ ਹਨ। ਇਹ ਸਭ ਭੁਲਾ ਕੇ ਮੁੜ ਆਮ ਤਰਤੀਬ।"
+                : "ਹਰ ਖ਼ਬਰ ਵਿੱਚ 'ਪਸੰਦ' / 'ਨਾਪਸੰਦ' ਦਬਾਓ: ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਉੱਪਰ / ਹੇਠਾਂ ਹੋ ਜਾਣਗੀਆਂ।", false, v -> {
+            dlg[0].dismiss();
+            Likes.reset(a);
+            Toast.makeText(a, "ਪਸੰਦ ਭੁਲਾ ਦਿੱਤੀ। ਆਮ ਤਰਤੀਬ।", Toast.LENGTH_SHORT).show();
+            if (a instanceof MainActivity) ((MainActivity) a).redraw();
         }));
 
         box.addView(heading(a, "ਐਪ"));

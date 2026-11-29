@@ -22,7 +22,7 @@ final class AiWriter {
 
     private static volatile boolean running, stop;
     private static final Handler main = new Handler(Looper.getMainLooper());
-    private static final int PER_RUN = 30;
+    private static final int PER_RUN = 10, TOP = 10; // only today's 10 most important stories
 
     static boolean running() { return running; }
 
@@ -108,32 +108,35 @@ final class AiWriter {
 
     private static void changed(Runnable onEach) { if (onEach != null) main.post(onEach); }
 
-    /** {today's stories the AI summarises, how many it has done}. */
+    /** {today's stories the AI summarises (the top 10), how many it has done}. */
     static int[] todayCounts(Context ctx, NewsRepository repo) {
-        long since = Importance.todayStart();
-        int t = 0, d = 0;
-        for (NewsItem n : repo.cached()) {
-            if (n.time < since || (n.cats & NewsRepository.CAT_LEKH) != 0 || Importance.part(n) == Importance.NONE) continue;
-            t++;
-            if (repo.aiTried(n)) d++;
-        }
-        return new int[]{t, d};
+        int d = 0;
+        List<NewsItem> top = top(repo);
+        for (NewsItem n : top) if (repo.aiTried(n)) d++;
+        return new int[]{top.size(), d};
     }
 
-    /** Today's stories that matter most and have no AI summary yet, most important first. */
+    /** Today's 10 most important stories (likes included) that have no AI summary yet, most important first. */
     private static List<NewsItem> candidates(Context ctx, NewsRepository repo) {
+        List<NewsItem> out = new ArrayList<>();
+        for (NewsItem n : top(repo)) if (!repo.aiTried(n)) out.add(n);
+        return out;
+    }
+
+    /** Today's 10 most important stories: what the bulletin may read, ranked. */
+    private static List<NewsItem> top(NewsRepository repo) {
         long since = Importance.todayStart();
         List<NewsItem> pool = new ArrayList<>();
         Map<NewsItem, Double> rank = new HashMap<>();
         for (NewsItem n : repo.cached()) {
-            if (n.time < since || repo.aiTried(n) || (n.cats & NewsRepository.CAT_LEKH) != 0) continue;
+            if (n.time < since || (n.cats & NewsRepository.CAT_LEKH) != 0) continue;
             int part = Importance.part(n);
-            if (part == Importance.NONE) continue; // only what the bulletin may read
+            if (part == Importance.NONE) continue;
             pool.add(n);
             rank.put(n, Importance.rank(n, Importance.score(n), part));
         }
         pool.sort((a, b) -> Double.compare(rank.get(b), rank.get(a)));
-        return pool;
+        return pool.size() > TOP ? new ArrayList<>(pool.subList(0, TOP)) : pool;
     }
 
     private static boolean batteryOk(Context c) {

@@ -37,6 +37,7 @@ public class ArticleActivity extends Activity {
         super.onCreate(b);
         item = MainActivity.opened;
         if (item == null) { finish(); return; }
+        Likes.opened(this, item);
         setContentView(R.layout.activity_article);
         headline = findViewById(R.id.headline);
         meta = findViewById(R.id.meta);
@@ -122,21 +123,76 @@ public class ArticleActivity extends Activity {
 
     // ---------------------------------------------------------------- AI summary on demand
 
-    /** "AI ਸਾਰ ਬਣਾਓ": Gemma writes this story's summary now (shown here and saved for its card). */
+    /**
+     * Two summary buttons on every story — "AI ਸਾਰ" (Gemma, on the tablet; works even with the background
+     * AI summaries switched off) and "ਆਮ ਸਾਰ" (the app's own: the story's key sentences) — and ਪਸੰਦ / ਨਾਪਸੰਦ.
+     */
     private void setUpAi() {
-        if (!Gemma.enabled(this)) return;
         findViewById(R.id.aiBox).setVisibility(View.VISIBLE);
+        float ts = 17 * Math.min(Ui.scale(this), 1.15f);
         TextView btn = findViewById(R.id.aiButton);
-        List<String> have = NewsRepository.get(this).aiPoints(item);
-        if (have != null) showAi(have);
-        btn.setText(have != null ? "AI ਸਾਰ ਦੁਬਾਰਾ ਬਣਾਓ" : "AI ਸਾਰ ਬਣਾਓ (Gemma)");
-        btn.setTextSize(17 * Math.min(Ui.scale(this), 1.15f));
-        btn.setOnClickListener(v -> makeAi());
+        if (Gemma.installed(this) && Gemma.unsupported(this) == null) {
+            List<String> have = NewsRepository.get(this).aiSaved(item);
+            if (have != null) showAi(have);
+            btn.setText(have != null ? "AI ਸਾਰ ਦੁਬਾਰਾ" : "AI ਸਾਰ (Gemma)");
+            btn.setOnClickListener(v -> makeAi());
+        } else {
+            btn.setText("AI ਸਾਰ (Gemma)");
+            btn.setAlpha(0.5f);
+            btn.setOnClickListener(v -> android.widget.Toast.makeText(this, Gemma.unsupported(this) != null ? Gemma.unsupported(this)
+                    : "ਪਹਿਲਾਂ ⚙ → AI ਸਾਰ ਤੋਂ Gemma ਡਾਊਨਲੋਡ ਕਰੋ।", android.widget.Toast.LENGTH_LONG).show());
+        }
+        btn.setTextSize(ts);
+        TextView plain = findViewById(R.id.plainButton);
+        plain.setText("ਆਮ ਸਾਰ");
+        plain.setTextSize(ts);
+        plain.setOnClickListener(v -> makePlain());
+        setUpLikes(ts);
     }
 
-    private void showAi(List<String> pts) {
+    private void makePlain() {
+        TextView plain = findViewById(R.id.plainButton);
+        plain.setEnabled(false);
+        new Thread(() -> {
+            NewsRepository repo = NewsRepository.get(this);
+            repo.body(item); // makes sure the text is saved
+            List<String> pts = repo.plainPoints(item);
+            main.post(() -> {
+                if (isFinishing()) return;
+                plain.setEnabled(true);
+                if (pts != null) showSummary("ਆਮ ਸਾਰ", pts);
+                else android.widget.Toast.makeText(this, "ਇਸ ਖ਼ਬਰ ਵਿੱਚ ਸਾਰ ਲਈ ਕਾਫ਼ੀ ਲਿਖਤ ਨਹੀਂ।", android.widget.Toast.LENGTH_LONG).show();
+            });
+        }).start();
+    }
+
+    private void setUpLikes(float ts) {
+        TextView like = findViewById(R.id.like), dislike = findViewById(R.id.dislike);
+        like.setTextSize(ts);
+        dislike.setTextSize(ts);
+        Runnable show = () -> {
+            int v = Likes.vote(this, item.id);
+            Ui.icons(like, v > 0 ? "✓ ਪਸੰਦ ਹੈ" : "ਪਸੰਦ");
+            Ui.icons(dislike, v < 0 ? "✕ ਨਾਪਸੰਦ ਹੈ" : "ਨਾਪਸੰਦ");
+            like.setTextColor(getColor(v > 0 ? R.color.accent : R.color.text));
+            dislike.setTextColor(getColor(v < 0 ? R.color.accent : R.color.text));
+        };
+        show.run();
+        like.setOnClickListener(v -> { int now = Likes.toggle(this, item, 1); show.run(); likedToast(now); });
+        dislike.setOnClickListener(v -> { int now = Likes.toggle(this, item, -1); show.run(); likedToast(now); });
+    }
+
+    private void likedToast(int now) {
+        if (now == 0) return;
+        android.widget.Toast.makeText(this, now > 0 ? "ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਹੁਣ ਉੱਪਰ ਆਉਣਗੀਆਂ।" : "ਅਜਿਹੀਆਂ ਖ਼ਬਰਾਂ ਹੁਣ ਹੇਠਾਂ ਜਾਣਗੀਆਂ।",
+                android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void showAi(List<String> pts) { showSummary("AI ਸਾਰ", pts); }
+
+    private void showSummary(String label, List<String> pts) {
         TextView r = findViewById(R.id.aiResult);
-        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder("AI ਸਾਰ");
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(label);
         sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, sb.length(), 0);
         sb.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.accent)), 0, sb.length(), 0);
         for (String p : pts) sb.append("\n●  ").append(p);
@@ -165,9 +221,9 @@ public class ArticleActivity extends Activity {
                 aiBusy = false;
                 if (isFinishing()) return;
                 btn.setEnabled(true);
-                if (pts != null) { showAi(pts); btn.setText("AI ਸਾਰ ਦੁਬਾਰਾ ਬਣਾਓ"); }
+                if (pts != null) { showAi(pts); btn.setText("AI ਸਾਰ ਦੁਬਾਰਾ"); }
                 else {
-                    btn.setText("AI ਸਾਰ ਬਣਾਓ (Gemma)");
+                    btn.setText("AI ਸਾਰ (Gemma)");
                     android.widget.Toast.makeText(this, sb.length() < 120 ? "ਇਸ ਖ਼ਬਰ ਵਿੱਚ ਸਾਰ ਲਈ ਕਾਫ਼ੀ ਲਿਖਤ ਨਹੀਂ।"
                             : "AI ਦਾ ਸਾਰ ਸਾਫ਼ ਪੰਜਾਬੀ ਵਿੱਚ ਨਹੀਂ ਬਣਿਆ। ਦੁਬਾਰਾ ਦਬਾਓ।", android.widget.Toast.LENGTH_LONG).show();
                 }
