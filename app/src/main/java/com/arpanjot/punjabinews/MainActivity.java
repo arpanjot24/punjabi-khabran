@@ -230,7 +230,7 @@ public class MainActivity extends Activity {
             });
         });
         ImageLoader.get(this).prune(4L * 86400000L);
-        Updater.checkDaily(this); // a newer version on GitHub? (once a day)
+        Updater.checkDaily(this); // a newer version on GitHub? a popup each time the app opens
         NewsRepository.removeOldAi(this); // (the AI summaries were taken out: free their space)
     }
 

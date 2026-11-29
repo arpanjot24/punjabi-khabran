@@ -89,17 +89,36 @@ final class Updater {
 
     private static int parse(String s) { try { return Integer.parseInt(s.replaceAll("\\D", "")); } catch (Exception e) { return 0; } }
 
-    /** Once a day, when the app opens: offer a newer version (once per version, unless asked again from ⚙). */
+    private static boolean shownThisRun;
+
+    /**
+     * Each time the app is opened: if a newer version is on GitHub, a popup offers it. "ਬਾਅਦ ਵਿੱਚ" hides it only
+     * until the app is opened again. GitHub is asked at most every half hour (the answer is remembered between).
+     */
     static void checkDaily(Activity a) {
+        shownThisRun = false; // the app's main screen was (re)opened
         long last = Ui.prefs(a).getLong("updateChecked", 0);
-        if (System.currentTimeMillis() - last < 20 * 3600_000L) return;
+        boolean fresh = System.currentTimeMillis() - last < 30 * 60_000L;
         new Thread(() -> {
-            Release r = latest();
-            Ui.prefs(a).edit().putLong("updateChecked", System.currentTimeMillis()).apply();
+            Release r = fresh ? null : latest();
+            if (!fresh) Ui.prefs(a).edit().putLong("updateChecked", System.currentTimeMillis()).apply();
+            if (r == null) r = remembered(a);
+            else remember(a, r);
             if (r == null || !newer(r.version, BuildConfig.VERSION_NAME)) return;
-            if (r.version.equals(Ui.prefs(a).getString("updateSkipped", ""))) return;
-            main.post(() -> { if (!a.isFinishing()) offer(a, r); });
+            Release found = r;
+            main.post(() -> { if (!a.isFinishing() && !shownThisRun) { shownThisRun = true; offer(a, found); } });
         }).start();
+    }
+
+    private static void remember(Activity a, Release r) {
+        Ui.prefs(a).edit().putString("updVer", r.version).putString("updUrl", r.apkUrl).putLong("updSize", r.size)
+                .putString("updNotes", r.notes == null ? "" : r.notes).apply();
+    }
+
+    private static Release remembered(Activity a) {
+        String v = Ui.prefs(a).getString("updVer", null), u = Ui.prefs(a).getString("updUrl", null);
+        if (v == null || u == null) return null;
+        return new Release(v, u, Ui.prefs(a).getLong("updSize", 0), Ui.prefs(a).getString("updNotes", ""));
     }
 
     /** From ⚙: check now and say what was found. */
@@ -124,7 +143,7 @@ final class Updater {
                 .setTitle("ਨਵਾਂ ਵਰਜ਼ਨ " + r.version + " ਆਇਆ ਹੈ")
                 .setMessage((notes.isEmpty() ? "" : notes + "\n\n") + "ਆਕਾਰ: " + (r.size / 1_000_000) + " MB · ਹੁਣ: " + BuildConfig.VERSION_NAME)
                 .setPositiveButton("ਹੁਣੇ ਅੱਪਡੇਟ ਕਰੋ", (d, w) -> install(a, r))
-                .setNegativeButton("ਬਾਅਦ ਵਿੱਚ", (d, w) -> Ui.prefs(a).edit().putString("updateSkipped", r.version).apply())
+                .setNegativeButton("ਬਾਅਦ ਵਿੱਚ", null) // asked again next time the app opens
                 .show();
     }
 

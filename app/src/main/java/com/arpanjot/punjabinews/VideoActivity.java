@@ -72,6 +72,7 @@ public class VideoActivity extends Activity {
 
     /** ‹ ਪਿੱਛੇ: back to the news, the picture keeps playing in the corner. */
     private void backToNews() {
+        if (playingNow() && Ui.pipBlocked(this)) { Ui.askPip(this); return; } // switched off on this phone
         if (playingNow() && toPip()) {
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
         } else finish();

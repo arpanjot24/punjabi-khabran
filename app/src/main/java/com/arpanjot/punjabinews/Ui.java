@@ -208,6 +208,41 @@ final class Ui {
         return m != null && m.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
     }
 
+    /**
+     * Some phones (Xiaomi/Redmi among them) switch the small picture-in-picture window off for new apps; Android
+     * then refuses it without a word. True when it is switched off for this app.
+     */
+    static boolean pipBlocked(android.app.Activity a) {
+        if (android.os.Build.VERSION.SDK_INT < 26) return true;
+        if (!a.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return true;
+        try {
+            android.app.AppOpsManager ops = (android.app.AppOpsManager) a.getSystemService(Context.APP_OPS_SERVICE);
+            int mode = android.os.Build.VERSION.SDK_INT >= 29
+                    ? ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_PICTURE_IN_PICTURE, android.os.Process.myUid(), a.getPackageName())
+                    : ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_PICTURE_IN_PICTURE, android.os.Process.myUid(), a.getPackageName());
+            return mode != android.app.AppOpsManager.MODE_ALLOWED;
+        } catch (Exception e) { return false; }
+    }
+
+    /** Explains how to switch the small window on, with a button to the app's settings; "ਬੰਦ ਕਰੋ" just closes the video. */
+    static void askPip(android.app.Activity a) {
+        new android.app.AlertDialog.Builder(a)
+                .setTitle("ਛੋਟੀ ਖਿੜਕੀ ਬੰਦ ਹੈ")
+                .setMessage("ਖ਼ਬਰਾਂ ਪੜ੍ਹਦਿਆਂ ਵੀਡੀਓ ਕੋਨੇ ਵਿੱਚ ਛੋਟੀ ਖਿੜਕੀ ਵਿੱਚ ਚੱਲਦੀ ਰਹੇ, ਇਸ ਲਈ ਫ਼ੋਨ ਦੀ ਸੈਟਿੰਗ ਵਿੱਚ ਇਹ ਚਾਲੂ ਕਰੋ:\n\n"
+                        + "ਸੈਟਿੰਗ ਖੋਲ੍ਹੋ → \"Picture-in-picture\" (ਜਾਂ \"ਹੋਰ ਇਜਾਜ਼ਤਾਂ\" ਵਿੱਚ) → ਚਾਲੂ।")
+                .setPositiveButton("ਸੈਟਿੰਗ ਖੋਲ੍ਹੋ", (d, w) -> {
+                    try {
+                        a.startActivity(new android.content.Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS")
+                                .setData(android.net.Uri.parse("package:" + a.getPackageName())));
+                    } catch (Exception e) {
+                        a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:" + a.getPackageName())));
+                    }
+                })
+                .setNegativeButton("ਵੀਡੀਓ ਬੰਦ ਕਰੋ", (d, w) -> a.finish())
+                .show();
+    }
+
     /** Debug-only log line (silent in the release build). */
     static void log(String tag, String msg) { if (BuildConfig.DEBUG) android.util.Log.d(tag, msg); }
 
