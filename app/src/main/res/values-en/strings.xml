@@ -24,4 +24,7 @@
     <string name="read_mark">✓ Read</string>
     <string name="translated">Translated from Punjabi</string>
     <string name="open_site">See the full story on the website</string>
+    <string name="text_label">Text</string>
+    <string name="speed_label">Speed</string>
+    <string name="title_name">Punjabi Khabran</string>
 </resources>

@@ -40,8 +40,20 @@ final class Debates {
             this.channel = channel; this.show = show; this.feed = feed; this.from = from; this.to = to;
             this.lang = lang; this.live = live; this.filter = filter;
         }
-        /** Ui.L("ਸ਼ਾਮ 7–8 ਵਜੇ") (Ui.L("ਤੁਹਾਡਾ ਚੈਨਲ") for one you added: no fixed time). */
-        String hours() { return from < 0 ? Ui.L("ਤੁਹਾਡਾ ਚੈਨਲ") : part(from) + " " + h12(from) + "–" + h12(to) + Ui.L(" ਵਜੇ"); }
+        /** "ਸ਼ਾਮ 7–8 ਵਜੇ"; "ਸੁਤੰਤਰ ਪੱਤਰਕਾਰ" for an independent journalist; "ਤੁਹਾਡਾ ਚੈਨਲ" for one you added. */
+        String hours() {
+            return from == INDEPENDENT ? Ui.L("ਸੁਤੰਤਰ ਪੱਤਰਕਾਰ") : from < 0 ? Ui.L("ਤੁਹਾਡਾ ਚੈਨਲ")
+                    : part(from) + " " + h12(from) + "–" + h12(to) + Ui.L(" ਵਜੇ");
+        }
+
+        /** SPINE (independent), SPINELESS (the channels most often called "Godi media"), or "" (not labelled). */
+        String group() {
+            String own = groups.get(channel);       // the reader's choice for this channel, if any
+            if (own != null) return own;
+            if (from == INDEPENDENT) return SPINE;
+            for (String g : GODI) if (channel.equals(g) || channel.equals(Ui.L(g))) return SPINELESS;
+            return "";
+        }
         boolean onAirNow() {
             if (from < 0) return false;
             Calendar c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"));
@@ -84,6 +96,81 @@ final class Debates {
     }
 
     private static final String SEARCH = "search:";
+
+    // ---------------------------------------------------------------- independent and sold-out channels
+    // "Sold-out" (ਵਿਕੇ ਹੋਏ) by default only where credible sources say so: Republic and Times Now are named as
+    // "godi media" by the Columbia Journalism Review (Aug 2026); News18 (Network18) belongs to Mukesh Ambani, whom
+    // Reporters Without Borders describes as a personal friend of the prime minister owning 70+ outlets.
+    // "Independent" (ਰੀੜ੍ਹ ਵਾਲੇ): journalists who left mainstream TV for their own channels (Reuters Institute
+    // news creators report 2025, CJR 2026) and independent digital newsrooms. Any channel's group can be changed,
+    // and any channel switched off, in the channel list.
+    static final String SPINE = "spine", SPINELESS = "spineless";
+    static final int INDEPENDENT = -2;
+    private static final String[] GODI = {"Republic Bharat", "Times Now Navbharat", "News18 India", "ਨਿਊਜ਼18 ਪੰਜਾਬ", "News18 Punjab"};
+
+    /** The shown names of the two groups. */
+    static String label(String group) {
+        return group.equals(SPINE) ? Ui.L("🦴 ਰੀੜ੍ਹ ਵਾਲੇ") : group.equals(SPINELESS) ? Ui.L("ਵਿਕੇ ਹੋਏ ਚੈਨਲ") : Ui.L("ਬਿਨਾਂ ਲੇਬਲ");
+    }
+
+    /** The reader's own group for a channel (overrides the built-in one); "" means no label. */
+    private static final java.util.Map<String, String> groups = new java.util.HashMap<>();
+
+    static void loadGroups(Context c) {
+        groups.clear();
+        try {
+            JSONObject o = new JSONObject(Ui.prefs(c).getString("debGroups", "{}"));
+            for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) { String k = it.next(); groups.put(k, o.getString(k)); }
+        } catch (Exception ignored) { }
+    }
+
+    static void setGroup(Context c, String channel, String group) {
+        groups.put(channel, group);
+        try {
+            JSONObject o = new JSONObject();
+            for (java.util.Map.Entry<String, String> e : groups.entrySet()) o.put(e.getKey(), e.getValue());
+            Ui.prefs(c).edit().putString("debGroups", o.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    /** A channel's group (built-in, independent, or the reader's choice). */
+    static String groupOf(Context c, String channel) {
+        for (Show s : allShows(c)) if (s.channel.equals(channel)) return s.group();
+        return "";
+    }
+
+    /** Independent journalists' channels: their newest long videos (8 minutes and up) this week. */
+    static final Show[] INDEPENDENTS = {
+            indie("Ravish Kumar", "UC0yXUUIaPVAqZLgRjvtMftw"), indie("Abhisar Sharma", "UCyjbaFoRqzAgVJahg_TJUow"),
+            indie("Ajit Anjum", "UCkquFW943phrj5RbNqtqj4w"), indie("4PM", "UCqJByGbhsWdMhnDYaK-7prw"),
+            indie("The Red Mike", "UC2KjFWzA41qmtd1qyPNdyDg"), indie("Newslaundry", "UCustbySVJGb659WDpdkeATg"),
+            indie("The Deshbhakt", "UCmTM_hPCeckqN3cPWtYZZcg"), indie("Sakshi Joshi", "UC5bjowP9R4q1brMuxUwSkoA"),
+            indie("Shyam Meera Singh", "UCyAMoOTlfSGPxrtvh6M6wig"), indie("Punya Prasun Bajpai", "UCXCG3leC3eHChlU2OPWMk_A"),
+            indie("Satya Hindi", "UCrYpceU8cvXNSqaiYC-8hJA"), indie("The Wire", "UChWtJey46brNr7qHQpN6KLQ"),
+            indie("Dhruv Rathee", "UC-CSyyi47VX1lD9zyeABW3w"), indie("Article 19 India", "UC9ONsv_4hREc_3ajLMZZOSg"),
+            indie("National Dastak", "UC7IdArS3MibBKFsqckq8GhQ"), indie("Bolta Hindustan", "UCBW-1-gDbevHgStfAXgbkqg"),
+            indie("NewsClick", "UCOF1iS7lmNRSWVqL8N3L6kQ"), indie("Unfiltered by Samdish", "UCOtQWL2z-tFbI-mgy_Rpdgg"),
+            indie("Arfa Khanum Sherwani", "UCDhKTkx_mBrJL0IWj-lZ3tg"), indie("Deepak Sharma", "UC6kMU8Kcb_BjV_b6k5j3Mdw"),
+            indie("Deshkaal Plus (Mukesh Kumar)", "UCEDiE4_WZBXsN5qpGPjLIsg"), indie("News Pinch", "UCURG8Jv8fpoI_yoK5AAbMMQ"),
+    };
+
+    private static Show indie(String name, String channelId) {
+        return new Show(name, name, SEARCH + name + "|" + channelId + "|.", INDEPENDENT, INDEPENDENT, HINDI, name.toLowerCase(java.util.Locale.ROOT), false);
+    }
+
+    /** Channels the reader switched off (by name). */
+    static java.util.Set<String> off(Context c) { return new java.util.HashSet<>(Ui.prefs(c).getStringSet("debOff", new java.util.HashSet<>())); }
+
+    static void setOff(Context c, java.util.Set<String> names) {
+        Ui.prefs(c).edit().putStringSet("debOff", names).putLong("debatesAt", 0).apply();
+    }
+
+    /** Every channel name, in order (for the channel list). */
+    static List<String> channels(Context c) {
+        List<String> out = new ArrayList<>();
+        for (Show s : allShows(c)) if (!out.contains(s.channel)) out.add(s.channel);
+        return out;
+    }
     private static final int MIN_S = 18 * 60, MAX_S = 3 * 3600; // a full episode; not a clip, not an all-day stream
 
     /** For the channel feeds: titles that are debates or panel discussions. */
@@ -94,8 +181,15 @@ final class Debates {
     /** One episode (or part of one). */
     static final class Ep {
         final String vid, title; final long time; final Show show; final int seconds; // 0: not known
+        long views; // as last seen (0: not known)
         Ep(String vid, String title, long time, Show show, int seconds) {
             this.vid = vid; this.title = title; this.time = time; this.show = show; this.seconds = seconds;
+        }
+
+        /** Views an hour since it came out: what is being watched most right now. */
+        double perHour() {
+            double h = Math.max(1, (System.currentTimeMillis() - time) / 3600_000.0);
+            return views / h;
         }
 
         /** Ui.L("44 ਮਿੰਟ"), Ui.L("1 ਘੰਟਾ 8 ਮਿੰਟ") (empty when not known). */
@@ -109,12 +203,23 @@ final class Debates {
         NewsItem asItem() {
             NewsItem n = new NewsItem();
             n.id = "yt:" + vid;
-            n.title = title;
-            n.summary = show.show + " " + show.lang;
-            n.source = show.channel;
+            // for likes the channel's own name is left out of the title ("… | News24" is in every one of its titles),
+            // and the key is the show, not the whole channel: liking one show moves that show up, not all of the channel
+            String showName = show.show.equals(show.channel) ? showInTitle() : show.show;
+            n.title = title.replaceAll("(?i)" + java.util.regex.Pattern.quote(show.channel), " ").replaceAll("\\s+", " ").trim();
+            n.summary = showName + " " + show.lang;
+            n.source = showName.isEmpty() ? show.channel : show.channel + " · " + showName;
             n.time = time;
             n.cats = 0;
             return n;
+        }
+
+        /** An independent channel's show, from the start of the title ("Rashtra Ki Baat: …" → "Rashtra Ki Baat"); "" if none. */
+        private String showInTitle() {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*([^:|\\-–]{3,40}?)\\s*[:|\\-–]").matcher(title);
+            if (!m.find()) return "";
+            String h = m.group(1).trim();
+            return h.split("\\s+").length <= 5 && !h.equalsIgnoreCase(show.channel) ? h : "";
         }
 
         String thumb() { return "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg"; }
@@ -124,7 +229,11 @@ final class Debates {
 
     private static File file(Context c) { return new File(c.getFilesDir(), "debates.json"); }
 
-    static boolean due(Context c) { return System.currentTimeMillis() - Ui.prefs(c).getLong("debatesAt", 0) > EVERY; }
+    static boolean due(Context c) { return System.currentTimeMillis() - Ui.prefs(c).getLong("debatesAt", 0) > EVERY || saved(c).isEmpty()
+            || Ui.prefs(c).getInt("debList", 0) != LIST_VERSION; }
+
+    /** Goes up when the built-in channels change, so the new ones are fetched at once. */
+    private static final int LIST_VERSION = 4;
 
     /** The saved list, newest first. */
     static List<Ep> saved(Context c) {
@@ -140,7 +249,11 @@ final class Debates {
                 JSONObject o = a.getJSONObject(i);
                 Show s = byFeed.get(o.getString("f"));
                 long t = o.getLong("t");
-                if (s != null && t > cut) out.add(new Ep(o.getString("v"), o.getString("n"), t, s, o.optInt("d", 0)));
+                if (s != null && t > cut) {
+                    Ep e = new Ep(o.getString("v"), o.getString("n"), t, s, o.optInt("d", 0));
+                    e.views = o.optLong("w", 0);
+                    out.add(e);
+                }
             }
         } catch (Exception ignored) { }
         out.sort((x, y) -> Long.compare(y.time, x.time));
@@ -156,7 +269,12 @@ final class Debates {
         for (Show s : shows(c)) {
             try {
                 if (s.feed.startsWith(SEARCH)) {
-                    for (Ep e : search(s)) if (e.time > cut && !all.containsKey(e.vid)) all.put(e.vid, e);
+                    for (Ep e : search(s)) {
+                        if (e.time <= cut) continue;
+                        Ep had = all.get(e.vid);
+                        if (had == null) all.put(e.vid, e);
+                        else if (e.views > 0) had.views = e.views; // fresher count
+                    }
                     ok++;
                     continue;
                 }
@@ -178,9 +296,9 @@ final class Debates {
         try {
             JSONArray a = new JSONArray();
             for (Ep e : all.values())
-                a.put(new JSONObject().put("v", e.vid).put("n", e.title).put("t", e.time).put("f", e.show.feed).put("d", e.seconds));
+                a.put(new JSONObject().put("v", e.vid).put("n", e.title).put("t", e.time).put("f", e.show.feed).put("d", e.seconds).put("w", e.views));
             Files.write(file(c).toPath(), a.toString().getBytes(StandardCharsets.UTF_8));
-            Ui.prefs(c).edit().putLong("debatesAt", System.currentTimeMillis()).apply();
+            Ui.prefs(c).edit().putLong("debatesAt", System.currentTimeMillis()).putInt("debList", LIST_VERSION).apply();
         } catch (Exception ignored) { }
         return all.size() != before;
     }
@@ -226,10 +344,19 @@ final class Debates {
             String title = t.toString();
             if (!want.matcher(title).find()) return;
             int sec = seconds(v.getJSONObject("lengthText").getString("simpleText"));
-            if (sec < MIN_S || sec > MAX_S) return;
+            if (sec < (s.from == INDEPENDENT ? 8 * 60 : MIN_S) || sec > MAX_S) return;
             long when = ago(v.getJSONObject("publishedTimeText").getString("simpleText"));
-            out.add(new Ep(v.getString("videoId"), title, when, s, sec));
+            Ep ep = new Ep(v.getString("videoId"), title, when, s, sec);
+            JSONObject vc = v.optJSONObject("viewCountText");
+            if (vc != null) ep.views = count(vc.optString("simpleText"));
+            out.add(ep);
         } catch (Exception ignored) { /* a live stream now on air, or another kind of result */ }
+    }
+
+    /** "1,234,567 views" in a number. */
+    private static long count(String s) {
+        String d = s == null ? "" : s.replaceAll("[^0-9]", "");
+        try { return d.isEmpty() ? 0 : Long.parseLong(d); } catch (Exception e) { return 0; }
     }
 
     /** "1:07:40" in seconds. */
@@ -255,9 +382,18 @@ final class Debates {
 
     // ---------------------------------------------------------------- channels the reader added
 
-    /** The built-in shows and the reader's own channels (all their videos; likes sort them). */
+    /** The shows of the channels switched on (the built-in ones, independents and the reader's own). */
     static List<Show> shows(Context c) {
+        java.util.Set<String> off = off(c);
+        List<Show> out = new ArrayList<>();
+        for (Show s : allShows(c)) if (!off.contains(s.channel)) out.add(s);
+        return out;
+    }
+
+    /** All shows, switched on or off. */
+    static List<Show> allShows(Context c) {
         List<Show> out = new ArrayList<>(java.util.Arrays.asList(SHOWS));
+        out.addAll(java.util.Arrays.asList(INDEPENDENTS));
         for (String[] ch : mine(c)) out.add(new Show(ch[1], Ui.L("ਤੁਹਾਡਾ ਚੈਨਲ"), CH + ch[0], -1, -1, "", ch[1].toLowerCase(java.util.Locale.ROOT), false));
         return out;
     }
@@ -341,7 +477,9 @@ final class Debates {
     private static String text(String u) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
         c.setConnectTimeout(15000); c.setReadTimeout(20000);
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) PunjabiKhabran");
+        // as a desktop browser: to a phone YouTube sends its pages in a coded form the app cannot read
+        c.setRequestProperty("User-Agent", TvChannels.UA);
+        c.setRequestProperty("Accept-Language", "en");
         try (InputStream in = c.getInputStream()) {
             java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[16384]; int n;

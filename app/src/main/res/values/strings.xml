@@ -24,4 +24,7 @@
     <string name="read_mark">✓ ਪੜ੍ਹ ਲਈ</string>
     <string name="translated">ਅੰਗਰੇਜ਼ੀ ਤੋਂ ਅਨੁਵਾਦ</string>
     <string name="open_site">ਪੂਰੀ ਖ਼ਬਰ ਵੈੱਬਸਾਈਟ ਤੇ ਦੇਖੋ</string>
+    <string name="text_label">ਅੱਖਰ</string>
+    <string name="speed_label">ਰਫ਼ਤਾਰ</string>
+    <string name="title_name">ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ</string>
 </resources>

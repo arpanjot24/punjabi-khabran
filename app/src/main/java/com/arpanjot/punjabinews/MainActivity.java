@@ -1082,7 +1082,7 @@ public class MainActivity extends Activity {
             EnglishNews.prepare(this, want);
         }
         pairUp();
-        boolean none = storyCount == 0;
+        boolean none = storyCount == 0 && cat != DEBATES; // (the debates tab says itself what it is doing)
         list.setVisibility(none ? View.GONE : View.VISIBLE);
         empty.setVisibility(none ? View.VISIBLE : View.GONE);
         if (none && !pull.isRefreshing()) empty.setText(R.string.empty);
@@ -1203,6 +1203,12 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** A very narrow phone screen (a foldable's outer screen): smaller pictures, shorter cards. */
+    private boolean narrowPhone() { return !tabletCards() && getResources().getConfiguration().screenWidthDp < 370; }
+
+    /** Card text: at most so many lines of summary (whole stories open with ਪੂਰੀ ਖ਼ਬਰ); 0 for no limit. */
+    private int summaryLines() { return narrowPhone() ? 3 : tabletCards() ? 5 : 0; }
+
     private int cardLayout() { return tabletCards() ? R.layout.item_news_wide : R.layout.item_news; }
 
     /** A tablet held sideways (or a TV): two cards side by side, the same height, with an even gap. */
@@ -1248,6 +1254,8 @@ public class MainActivity extends Activity {
     }
 
     private boolean debatesLoading;
+    /** Which debates to show: all, SPINE, or SPINELESS. */
+    private String debateFilter = "";
     private static final Object ADD_CHANNEL = new Object();
 
     /**
@@ -1255,6 +1263,7 @@ public class MainActivity extends Activity {
      * channels, shows and subjects you like first, the ones you dislike at the end of their day.
      */
     private void buildDebates() {
+        Debates.loadGroups(this);
         if (Debates.due(this) && !debatesLoading) {
             debatesLoading = true;
             new Thread(() -> {
@@ -1281,6 +1290,7 @@ public class MainActivity extends Activity {
         }
         java.util.TreeMap<Long, List<DebateRow>> byDay = new java.util.TreeMap<>(java.util.Collections.reverseOrder());
         for (Debates.Ep e : eps) {
+            if (!debateFilter.isEmpty() && !debateFilter.equals(e.show.group())) continue;
             long day = Ui.dayStart(e.time);
             List<DebateRow> l = byDay.get(day);
             if (l == null) { l = new ArrayList<>(); byDay.put(day, l); }
@@ -1289,7 +1299,8 @@ public class MainActivity extends Activity {
         for (java.util.Map.Entry<Long, List<DebateRow>> d : byDay.entrySet()) {
             List<DebateRow> l = d.getValue();
             java.util.Map<DebateRow, Double> b = new java.util.HashMap<>();
-            for (DebateRow r : l) b.put(r, Likes.boost(r.n));
+            // what you like (that show, not the whole channel), then what is being watched most right now
+            for (DebateRow r : l) b.put(r, Likes.boost(r.n) + Math.log10(1 + r.e.perHour()));
             l.sort((x, y) -> {
                 int c = Double.compare(b.get(y), b.get(x));
                 return c != 0 ? c : Long.compare(y.e.time, x.e.time);
@@ -1314,12 +1325,15 @@ public class MainActivity extends Activity {
         s.setTextSize(16 * scale);
         s.setVisibility(View.VISIBLE);
         ((TextView) v.findViewById(R.id.badge)).setText(e.show.channel);
-        m.setText(Ui.ago(e.time) + "  ·  " + e.show.lang + (Likes.forYou(r.n) ? Ui.L("  ·  ਤੁਹਾਡੀ ਪਸੰਦ") : ""));
+        String g = e.show.group();
+        m.setText(Ui.ago(e.time) + (e.views > 0 ? "  ·  " + views(e.views) : "") + "  ·  " + e.show.lang
+                + (g.isEmpty() ? "" : "  ·  " + Debates.label(g))
+                + (Likes.forYou(r.n) ? Ui.L("  ·  ਤੁਹਾਡੀ ਪਸੰਦ") : ""));
         m.setTextSize(15 * scale);
         View box = v.findViewById(R.id.imageBox);
         box.setVisibility(View.VISIBLE);
         ViewGroup.LayoutParams lp = box.getLayoutParams();
-        int want = (int) (getResources().getDisplayMetrics().density * (scale > 1.3f ? 140 : 170));
+        int want = (int) (getResources().getDisplayMetrics().density * (narrowPhone() ? 115 : scale > 1.3f ? 140 : 170));
         if (!tabletCards() && lp.height != want) { lp.height = want; box.setLayoutParams(lp); }
         ImageView img = v.findViewById(R.id.image);
         ImageLoader.get(this).load(img, e.thumb(), () -> img.setImageDrawable(null));
@@ -1349,16 +1363,32 @@ public class MainActivity extends Activity {
     /** Ui.L("+ ਆਪਣਾ ਚੈਨਲ ਜੋੜੋ"): any YouTube channel's videos join the debates (and the 👍 / 👎 learning). */
     private View addChannelRow(View v) {
         v = playerRow(v, 0);
-        controls(v, null, null);
+        // which debates: all, the independents ("spine"), or the channels called "Godi media" ("spineless")
+        controls(v, new String[]{(debateFilter.isEmpty() ? "✓ " : "") + Ui.L("ਸਾਰੀਆਂ"),
+                        (debateFilter.equals(Debates.SPINE) ? "✓ " : "") + Debates.label(Debates.SPINE),
+                        (debateFilter.equals(Debates.SPINELESS) ? "✓ " : "") + Debates.label(Debates.SPINELESS)},
+                new Runnable[]{() -> setDebateFilter(""), () -> setDebateFilter(Debates.SPINE), () -> setDebateFilter(Debates.SPINELESS)});
         TextView b = v.findViewById(R.id.play);
         b.setVisibility(View.VISIBLE);
-        int n = Debates.mine(this).size();
-        b.setText(Ui.L("+  ਆਪਣਾ ਚੈਨਲ ਜੋੜੋ") + (n > 0 ? Ui.L("  ·  ਤੁਹਾਡੇ ") + n + Ui.L(" ਚੈਨਲ") : ""));
+        int off = Debates.off(this).size();
+        b.setText(Ui.L("ਚੈਨਲ ਚੁਣੋ · + ਆਪਣਾ ਚੈਨਲ ਜੋੜੋ") + (off > 0 ? "  ·  " + off + Ui.L(" ਬੰਦ") : ""));
         b.setBackgroundResource(R.drawable.btn_outline);
         b.setTextColor(getColor(R.color.accent));
         b.setTextSize(16 * Math.min(scale, 1.15f));
         b.setOnClickListener(x -> channelsDialog());
         return v;
+    }
+
+    /** "12K views" / "1.2M views". */
+    private static String views(long v) {
+        String n = v >= 1_000_000 ? String.format(java.util.Locale.US, "%.1fM", v / 1e6) : v >= 1000 ? (v / 1000) + "K" : String.valueOf(v);
+        return n + Ui.L(" ਵਾਰ ਵੇਖੀ");
+    }
+
+    private void setDebateFilter(String f) {
+        debateFilter = f;
+        show();
+        list.setSelection(0);
     }
 
     private void channelsDialog() {
@@ -1373,6 +1403,51 @@ public class MainActivity extends Activity {
         help.setTextSize(16);
         help.setTextColor(getColor(R.color.text2));
         box.addView(help);
+        // every channel: ticked when its debates are shown, and its group (tap the group to change it)
+        java.util.Set<String> off = Debates.off(this);
+        List<android.widget.CheckBox> boxes = new ArrayList<>();
+        LinearLayout quick = new LinearLayout(this);
+        String[] gs = {Debates.SPINE, Debates.SPINELESS};
+        for (String grp : gs) {
+            TextView q = new TextView(this);
+            q.setText(Debates.label(grp) + Ui.L(" · ਸਾਰੇ ਬੰਦ / ਚਾਲੂ"));
+            q.setTextSize(14);
+            q.setTextColor(getColor(R.color.accent));
+            q.setPadding(0, (int) (8 * d), (int) (16 * d), (int) (8 * d));
+            q.setOnClickListener(x -> { // switch the whole group: all on if any is off, else all off
+                boolean anyOff = false;
+                for (android.widget.CheckBox cb : boxes) if (grp.equals(Debates.groupOf(this, (String) cb.getTag())) && !cb.isChecked()) anyOff = true;
+                for (android.widget.CheckBox cb : boxes) if (grp.equals(Debates.groupOf(this, (String) cb.getTag()))) cb.setChecked(anyOff);
+            });
+            quick.addView(q);
+        }
+        quick.setOrientation(LinearLayout.VERTICAL);
+        box.addView(quick);
+        for (String ch : Debates.channels(this)) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            android.widget.CheckBox cb = new android.widget.CheckBox(this);
+            cb.setText(Ui.L(ch));
+            cb.setTag(ch);
+            cb.setTextSize(17);
+            cb.setChecked(!off.contains(ch));
+            row.addView(cb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            TextView grp = new TextView(this);
+            grp.setTextSize(13);
+            grp.setTextColor(getColor(R.color.meta));
+            grp.setBackgroundResource(R.drawable.btn_outline);
+            grp.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
+            grp.setText(Debates.label(Debates.groupOf(this, ch)));
+            grp.setOnClickListener(x -> { // ਰੀੜ੍ਹ ਵਾਲੇ → ਬੇ-ਰੀੜ੍ਹ → no label → …
+                String now = Debates.groupOf(this, ch);
+                String next = now.equals(Debates.SPINE) ? Debates.SPINELESS : now.equals(Debates.SPINELESS) ? "" : Debates.SPINE;
+                Debates.setGroup(this, ch, next);
+                grp.setText(Debates.label(next));
+            });
+            row.addView(grp);
+            box.addView(row);
+            boxes.add(cb);
+        }
         android.widget.EditText in = new android.widget.EditText(this);
         in.setHint(Ui.L("@ਚੈਨਲ ਜਾਂ youtube.com/…"));
         in.setSingleLine(true);
@@ -1387,8 +1462,13 @@ public class MainActivity extends Activity {
             t.setOnClickListener(x -> { Debates.removeMine(this, ch[0]); dlg[0].dismiss(); show(); });
             box.addView(t);
         }
-        dlg[0] = new AlertDialog.Builder(this).setTitle(Ui.L("ਆਪਣੇ ਚੈਨਲ")).setView(box)
-                .setPositiveButton(Ui.L("ਜੋੜੋ"), (di, w) -> {
+        android.widget.ScrollView sc = new android.widget.ScrollView(this);
+        sc.addView(box);
+        dlg[0] = new AlertDialog.Builder(this).setTitle(Ui.L("ਬਹਿਸਾਂ ਦੇ ਚੈਨਲ")).setView(sc)
+                .setPositiveButton(Ui.L("ਠੀਕ ਹੈ"), (di, w) -> {
+                    java.util.Set<String> nowOff = new java.util.HashSet<>();
+                    for (android.widget.CheckBox cb : boxes) if (!cb.isChecked()) nowOff.add((String) cb.getTag());
+                    if (!nowOff.equals(Debates.off(this))) { Debates.setOff(this, nowOff); show(); }
                     String s = in.getText().toString();
                     if (s.trim().isEmpty()) return;
                     Toast.makeText(this, Ui.L("ਚੈਨਲ ਲੱਭ ਰਹੇ ਹਾਂ…"), Toast.LENGTH_SHORT).show();
@@ -1636,6 +1716,8 @@ public class MainActivity extends Activity {
             else if (n.summary != null && !n.summary.isEmpty()) { s.setText(n.summary); s.setVisibility(View.VISIBLE); }
             else if (!n.detailed) { s.setText(R.string.loading_full); s.setVisibility(View.VISIBLE); }
             else s.setVisibility(View.GONE);
+            if (summaryLines() > 0) { s.setMaxLines(summaryLines()); s.setEllipsize(android.text.TextUtils.TruncateAt.END); }
+            if (narrowPhone()) { h.setTextSize(19 * scale); s.setTextSize(16 * scale); }
 
             String kind = Importance.kindLabel(n);
             String meta = (kind != null ? kind + "  ·  " : "") + Ui.ago(n.time)
@@ -1645,7 +1727,7 @@ public class MainActivity extends Activity {
             badge.setText(Ui.L(n.source));
 
             ViewGroup.LayoutParams lp = box.getLayoutParams();
-            int want = (int) (getResources().getDisplayMetrics().density * (scale > 1.3f ? 140 : 170));
+            int want = (int) (getResources().getDisplayMetrics().density * (narrowPhone() ? 115 : scale > 1.3f ? 140 : 170));
             if (!tabletCards() && lp.height != want) { lp.height = want; box.setLayoutParams(lp); }
             if (n.image == null) {
                 img.setImageDrawable(null);
