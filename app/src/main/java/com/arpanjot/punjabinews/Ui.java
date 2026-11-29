@@ -181,6 +181,22 @@ final class Ui {
                 android.widget.Toast.LENGTH_SHORT).show();
     }
 
+    /** Phones: upright. Tablets and TVs (7 inch and up): any way round, as the screen is held. */
+    static void orient(android.app.Activity a) {
+        boolean big = a.getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        a.setRequestedOrientation(big ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    }
+
+    /** A wide screen (a tablet held sideways, a TV): room for two cards side by side. */
+    static boolean wide(Context c) { return c.getResources().getConfiguration().screenWidthDp >= 840; }
+
+    /** An Android TV (worked with a remote). */
+    static boolean tv(Context c) {
+        android.app.UiModeManager m = (android.app.UiModeManager) c.getSystemService(Context.UI_MODE_SERVICE);
+        return m != null && m.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+    }
+
     /** Debug-only log line (silent in the release build). */
     static void log(String tag, String msg) { if (BuildConfig.DEBUG) android.util.Log.d(tag, msg); }
 

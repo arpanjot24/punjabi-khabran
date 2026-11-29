@@ -582,8 +582,10 @@ final class NewsRepository {
         new Thread(() -> {
             File models = new File(c.getFilesDir(), "models");
             File[] fs = models.listFiles();
-            if (fs != null) for (File f : fs) if (f.getName().startsWith("gemma")) //noinspection ResultOfMethodCallIgnored
+            // the AI model, and the app's own voice (taken out too: Google's voice reads)
+            if (fs != null) for (File f : fs) if (f.getName().startsWith("gemma") || f.getName().startsWith("mms_pan")) //noinspection ResultOfMethodCallIgnored
                 f.delete();
+            Ui.prefs(c).edit().remove("engine").apply();
             File ai = new File(c.getCacheDir(), "aisum");
             File[] as = ai.listFiles();
             if (as != null) for (File f : as) //noinspection ResultOfMethodCallIgnored
@@ -617,6 +619,14 @@ final class NewsRepository {
         if (r.isEmpty()) return null;
         points.put(n.id, r);
         return r;
+    }
+
+    /** Up to {@code max} key sentences of a story (for the detailed ਖ਼ਬਰਨਾਮਾ), or null when its text is not saved. */
+    List<String> detailPoints(NewsItem n, int max) {
+        List<String> paras = readBody(n.id);
+        if (paras == null || paras.isEmpty()) return null;
+        List<String> r = Summarizer.keyPoints(n.title, paras, max);
+        return r.isEmpty() ? null : r;
     }
 
     private List<String> readBody(String id) {

@@ -13,6 +13,8 @@ Get the latest APK from [Releases](https://github.com/arpanjot24/punjabi-khabran
 - ਖ਼ਬਰਨਾਮਾ: a spoken bulletin of today's new stories, never repeating what was already heard or read, with pause/back/skip and background playback.
 - Statements and opinion are labelled (ਬਿਆਨ, ਵਿਚਾਰ) rather than shown as fact.
 - Akashvani Jalandhar's Punjabi bulletin and Punjab Television's latest video.
+- 📺 ਟੀਵੀ (family version only): live Punjabi news channels (and Gurbani kirtan channels) as big buttons, played full screen. The list is found and tested again every 15 minutes from the public [iptv-org](https://github.com/iptv-org/iptv) playlists, so channels that stop disappear and new ones appear on their own; a built-in list works offline-first. These links are community-collected (some are channels' own servers, some third-party restreams), so the public `share` version does not include TV.
+- ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: while the voice reads a story, the sentence being read is marked yellow and the screen follows it (the list follows the ਖ਼ਬਰਨਾਮਾ story by story). A touch hands scrolling to the reader; it resumes 7 seconds after the finger is lifted. Switch it on/off with the button on a story or in ⚙.
 - 30-day archive by date. Works offline with what was last downloaded.
 - Read-aloud voice: Google's Punjabi voice, or the app's own voice that runs on the phone without internet.
 
@@ -26,7 +28,7 @@ The offline voice is Meta's [MMS-TTS Punjabi](https://huggingface.co/facebook/mm
 
 ## Building
 
-Plain Android SDK (no AndroidX), Java 17, Android Gradle Plugin 8.5, Gradle 8.7.
+Plain Android SDK, Java 17, Android Gradle Plugin 8.5, Gradle 8.7. The only AndroidX code is Google's Media3 player, used by the live-TV screen.
 
 ```
 gradle assembleFamilyDebug

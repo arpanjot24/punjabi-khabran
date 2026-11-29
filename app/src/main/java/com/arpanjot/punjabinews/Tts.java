@@ -18,11 +18,8 @@ abstract class Tts {
 
     interface Ready { void ready(boolean ok); }
 
-    static boolean useLocal(Context c) { return "local".equals(Ui.prefs(c).getString("engine", "google")); }
-
     /** The chosen voice. {@code onReady} is called (on any thread) once it can speak, or with false if it cannot. */
     static Tts create(Context c, Ready onReady) {
-        if (useLocal(c) && LocalVoice.installed(c)) return new LocalTts(c.getApplicationContext(), onReady);
         return new Google(c.getApplicationContext(), onReady);
     }
 

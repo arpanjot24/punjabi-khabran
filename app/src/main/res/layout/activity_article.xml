@@ -153,6 +153,18 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
+                <!-- ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: the text follows the voice (on / off) -->
+                <TextView
+                    android:id="@+id/followBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/btn_outline"
+                    android:gravity="center"
+                    android:textColor="@color/text"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
                 <!-- the phone has four Punjabi voices: tap to try the next one (remembered) -->
                 <TextView
                     android:id="@+id/voice"

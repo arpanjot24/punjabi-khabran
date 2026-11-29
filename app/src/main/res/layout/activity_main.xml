@@ -107,6 +107,17 @@
             android:text="+"
             android:textSize="24sp" />
 
+        <!-- 📺 ਟੀਵੀ: live channels (family version only) -->
+        <TextView
+            android:id="@+id/tvButton"
+            style="@style/CtlBtn"
+            android:layout_width="wrap_content"
+            android:layout_marginStart="10dp"
+            android:contentDescription="ਲਾਈਵ ਟੀਵੀ"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:textSize="17sp" />
+
         <!-- ⚙ settings: voice choice and updates -->
         <ImageView
             android:id="@+id/settings"

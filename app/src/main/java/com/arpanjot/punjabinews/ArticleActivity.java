@@ -33,8 +33,18 @@ public class ArticleActivity extends Activity {
     private volatile int currentChunk, currentOffset; // where the voice is now
     private volatile int generation, startChunk, startOffset; // the current reading, and where it began
 
+    // ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: where each spoken chunk sits on the screen (-1: nowhere), the yellow mark, and the touch rule
+    private final List<Integer> chStart = new ArrayList<>(), chEnd = new ArrayList<>();
+    private final List<Boolean> chTitle = new ArrayList<>();
+    private final android.text.style.BackgroundColorSpan markBody = new android.text.style.BackgroundColorSpan(0xFFFFE08A);
+    private final android.text.style.BackgroundColorSpan markHead = new android.text.style.BackgroundColorSpan(0xFFFFE08A);
+    private android.widget.ScrollView scroll;
+    private TextView followBtn;
+    private Follow follow;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.orient(this);
         item = MainActivity.opened;
         if (item == null) { finish(); return; }
         Likes.opened(this, item);
@@ -46,6 +56,15 @@ public class ArticleActivity extends Activity {
         listen = findViewById(R.id.listen);
         speed = findViewById(R.id.speed);
         audio = findViewById(R.id.audio);
+        scroll = findViewById(R.id.scroll);
+        followBtn = findViewById(R.id.followBtn);
+        follow = new Follow(this::catchUp);
+        showFollow();
+        followBtn.setOnClickListener(v -> {
+            Follow.set(this, !Follow.on(this));
+            showFollow();
+            if (Follow.on(this) && speaking) catchUp();
+        });
         ImageView img = findViewById(R.id.image);
 
         headline.setText(item.title);
@@ -245,7 +264,7 @@ public class ArticleActivity extends Activity {
             tts.setListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) {
                     int c = chunkOf(id);
-                    if (c >= 0) { currentChunk = c; currentOffset = c == startChunk ? startOffset : 0; }
+                    if (c >= 0) { currentChunk = c; currentOffset = c == startChunk ? startOffset : 0; main.post(() -> markChunk(c)); }
                 }
                 // Google's voice tells us which word it is saying (Android 8+)
                 @Override public void onRangeStart(String id, int start, int end, int frame) {
@@ -259,7 +278,11 @@ public class ArticleActivity extends Activity {
             });
             ttsReady = true;
             audio.setVisibility(View.VISIBLE);
-            findViewById(R.id.voice).setVisibility(Tts.useLocal(this) && LocalVoice.installed(this) ? View.GONE : View.VISIBLE);
+            findViewById(R.id.voice).setVisibility(View.VISIBLE);
+            if (BuildConfig.DEBUG && MainActivity.autoplayArticle) { // testing from a computer: "--ei article N"
+                MainActivity.autoplayArticle = false;
+                main.postDelayed(this::speak, 3000);
+            }
         }));
         tts = made[0];
     }
@@ -285,12 +308,41 @@ public class ArticleActivity extends Activity {
         parts.add(Speech.spokenTitle(item.title));
         if (paras.isEmpty()) parts.add(item.summary); else parts.addAll(paras);
         int max = tts.maxInput();
-        for (String c : parts) {
+        chStart.clear(); chEnd.clear(); chTitle.clear();
+        String shown = body.getText().toString();
+        int searchFrom = 0;
+        for (int pi = 0; pi < parts.size(); pi++) {
+            String c = parts.get(pi);
             if (c == null || c.isEmpty()) continue;
+            // where this part is on the screen (part 0 is the headline)
+            int at = -1;
+            if (pi > 0) { at = shown.indexOf(c, searchFrom); if (at >= 0) searchFrom = at + c.length(); }
             c = Speech.forSpeech(c); // English abbreviations and symbols said the Punjabi way
             // one sentence per chunk: natural pauses, and little to repeat if the engine can't report words
-            for (String s : c.split("(?<=[।?!])\\s+")) {
-                for (int i = 0; i < s.length(); i += max) chunks.add(s.substring(i, Math.min(s.length(), i + max)));
+            String[] spoken = c.split("(?<=[।?!])\\s+");
+            String[] seen = at >= 0 ? parts.get(pi).split("(?<=[।?!])\\s+") : null;
+            boolean exact = seen != null && seen.length == spoken.length; // same sentences on screen as spoken
+            int cum = 0, dcum = 0;
+            for (int k = 0; k < spoken.length; k++) {
+                String s = spoken[k];
+                int a = -1, b = -1;
+                if (pi > 0 && at >= 0) {
+                    String whole = parts.get(pi);
+                    if (exact) {
+                        int p = whole.indexOf(seen[k], dcum);
+                        if (p < 0) p = dcum;
+                        a = at + p; b = a + seen[k].length(); dcum = p + seen[k].length();
+                    } else { // the voice's text is not the screen's text: place the sentence by its share of the length
+                        double total = Math.max(1, c.length());
+                        a = at + wordStart(whole, (int) Math.round(cum / total * whole.length()));
+                        b = at + wordEnd(whole, (int) Math.round((cum + s.length()) / total * whole.length()));
+                    }
+                }
+                cum += s.length() + 1;
+                for (int i = 0; i < s.length(); i += max) {
+                    chunks.add(s.substring(i, Math.min(s.length(), i + max)));
+                    chStart.add(a); chEnd.add(b); chTitle.add(pi == 0);
+                }
             }
         }
         speakFrom(0, 0);
@@ -319,8 +371,82 @@ public class ArticleActivity extends Activity {
         setSpeaking(false);
     }
 
+    // ---------------------------------------------------------------- ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: yellow mark + the screen follows the voice
+
+    private void showFollow() {
+        followBtn.setText(Follow.on(this) ? "✓  ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: ਚਾਲੂ" : "ਨਾਲ-ਨਾਲ ਸਕ੍ਰੋਲ: ਬੰਦ");
+        followBtn.setBackgroundResource(Follow.on(this) ? R.drawable.card_bg_read : R.drawable.btn_outline);
+    }
+
+    /** A touch hands the scrolling to the reader; see Follow. */
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (follow != null) follow.touch(e);
+        return super.dispatchTouchEvent(e);
+    }
+
+    private static int wordStart(String s, int i) {
+        i = Math.max(0, Math.min(i, s.length()));
+        while (i > 0 && !Character.isWhitespace(s.charAt(i - 1))) i--;
+        return i;
+    }
+
+    private static int wordEnd(String s, int i) {
+        i = Math.max(0, Math.min(i, s.length()));
+        while (i < s.length() && !Character.isWhitespace(s.charAt(i))) i++;
+        return i;
+    }
+
+    private android.text.Spannable spannable(TextView t) {
+        CharSequence cs = t.getText();
+        if (!(cs instanceof android.text.Spannable)) {
+            t.setText(cs, TextView.BufferType.SPANNABLE);
+            cs = t.getText();
+        }
+        return (android.text.Spannable) cs;
+    }
+
+    private void clearMark() {
+        spannable(body).removeSpan(markBody);
+        spannable(headline).removeSpan(markHead);
+    }
+
+    /** The voice has started on chunk c: mark its sentence, and bring it into view. */
+    private void markChunk(int c) {
+        if (!speaking || c < 0 || c >= chStart.size()) return;
+        clearMark();
+        if (chTitle.get(c)) {
+            android.text.Spannable sp = spannable(headline);
+            sp.setSpan(markHead, 0, sp.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        } else if (chStart.get(c) >= 0 && chEnd.get(c) > chStart.get(c)) {
+            android.text.Spannable sp = spannable(body);
+            int a = Math.min(chStart.get(c), sp.length()), b = Math.min(chEnd.get(c), sp.length());
+            if (b > a) sp.setSpan(markBody, a, b, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        followTo(c);
+    }
+
+    /** Scrolls so the sentence being read sits in the upper part of the screen (only when it is about to leave it). */
+    private void followTo(int c) {
+        if (!Follow.on(this) || !follow.allowed() || c < 0 || c >= chStart.size()) return;
+        int top, bottom;
+        if (chTitle.get(c)) { top = headline.getTop(); bottom = headline.getBottom(); }
+        else {
+            android.text.Layout l = body.getLayout();
+            int a = chStart.get(c), b = chEnd.get(c);
+            if (l == null || a < 0 || b <= a) return;
+            top = body.getTop() + l.getLineTop(l.getLineForOffset(Math.min(a, body.length())));
+            bottom = body.getTop() + l.getLineBottom(l.getLineForOffset(Math.min(Math.max(a, b - 1), body.length())));
+        }
+        int h = scroll.getHeight(), sy = scroll.getScrollY();
+        if (top < sy + h * 0.10 || bottom > sy + h * 0.72) scroll.smoothScrollTo(0, Math.max(0, (int) (top - h * 0.22)));
+    }
+
+    /** 7 seconds after the last touch (or when the switch is turned on): jump to where the voice is now. */
+    private void catchUp() { if (speaking) followTo(currentChunk); }
+
     private void setSpeaking(boolean on) {
         speaking = on;
+        if (!on) { clearMark(); if (follow != null) follow.stop(); }
         Ui.icons(listen, getString(on ? R.string.stop : R.string.listen));
         // keep the screen on while listening
         if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

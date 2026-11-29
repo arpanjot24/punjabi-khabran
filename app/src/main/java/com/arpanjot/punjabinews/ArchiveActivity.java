@@ -39,6 +39,7 @@ public class ArchiveActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.orient(this);
         scale = Ui.scale(this);
         float d = getResources().getDisplayMetrics().density;
 

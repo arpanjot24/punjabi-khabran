@@ -41,7 +41,10 @@ final class Summarizer {
             "ਹੋ", "ਹੋਈ", "ਹੋਇਆ", "ਰਹੀ", "ਰਿਹਾ", "ਰਹੇ", "ਕਰਨ", "ਕੀਤਾ", "ਕੀਤੀ", "ਵਾਲੇ", "ਵਾਲਾ", "ਵਾਲੀ", "ਹੁਣ", "ਪਰ", "ਬਾਅਦ",
             "ਤੱਕ", "ਤਕ", "ਜਾਣੋ", "ਦਿੱਤਾ", "ਦਿੱਤੀ", "ਕਿਹਾ", "the", "and", "of", "to", "in"));
 
-    static List<String> keyPoints(String title, List<String> paras) {
+    static List<String> keyPoints(String title, List<String> paras) { return keyPoints(title, paras, MAX_SENTENCES); }
+
+    /** The same, with up to {@code max} sentences (the detailed ਖ਼ਬਰਨਾਮਾ goes deeper into each story). */
+    static List<String> keyPoints(String title, List<String> paras, int max) {
         List<String> clean = new ArrayList<>();
         for (int i = 0; i < paras.size(); i++) {
             String p = paras.get(i).trim();
@@ -69,7 +72,7 @@ final class Summarizer {
             }
             return list;
         }
-        return topSentences(title, clean);
+        return topSentences(title, clean, max);
     }
 
     private static boolean isJunk(String p) { return isFiller(p); }
@@ -160,7 +163,7 @@ final class Summarizer {
         Sent(String text, int order) { this.text = text; this.order = order; this.words = words(text); }
     }
 
-    private static List<String> topSentences(String title, List<String> paras) {
+    private static List<String> topSentences(String title, List<String> paras, int max) {
         Set<String> titleWords = words(title);
         List<Sent> all = new ArrayList<>();
         int order = 0;
@@ -192,7 +195,7 @@ final class Summarizer {
         Collections.sort(ranked, (a, b) -> Double.compare(b.score, a.score));
         List<Sent> chosen = new ArrayList<>();
         for (Sent s : ranked) {
-            if (chosen.size() >= MAX_SENTENCES) break;
+            if (chosen.size() >= max) break;
             boolean similar = false;
             for (Sent c : chosen) if (overlap(c.words, s.words) > 0.55) similar = true;
             if (overlap(titleWords, s.words) > 0.75) similar = true; // just repeats the headline

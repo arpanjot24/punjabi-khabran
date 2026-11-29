@@ -20,7 +20,9 @@ final class VoicePicker {
     static final float PITCH = 0.95f;
 
     static int choice(Context c) {
-        int i = Ui.prefs(c).getInt("voice", 0);
+        if (!Ui.prefs(c).getBoolean("voice2", false)) // voice 2 became the default (and was set once for all)
+            Ui.prefs(c).edit().putInt("voice", 1).putBoolean("voice2", true).apply();
+        int i = Ui.prefs(c).getInt("voice", 1);
         return Math.max(0, Math.min(FAMILIES.length - 1, i));
     }
 

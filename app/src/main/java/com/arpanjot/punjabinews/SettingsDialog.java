@@ -28,21 +28,6 @@ final class SettingsDialog {
         box.setPadding(p, (int) (8 * d), p, p);
         AlertDialog[] dlg = new AlertDialog[1];
 
-        box.addView(heading(a, "ਪੜ੍ਹ ਕੇ ਸੁਣਾਉਣ ਵਾਲੀ ਆਵਾਜ਼"));
-        boolean local = Tts.useLocal(a) && LocalVoice.installed(a);
-        box.addView(choice(a, (local ? "  " : "✓ ") + "Google ਦੀ ਆਵਾਜ਼",
-                "ਇੰਟਰਨੈੱਟ ਨਾਲ ਸਭ ਤੋਂ ਸਾਫ਼। ਫ਼ੋਨ ਵਿੱਚ ਪੰਜਾਬੀ ਆਵਾਜ਼ ਇੰਸਟਾਲ ਹੋਣੀ ਚਾਹੀਦੀ ਹੈ।", !local, v -> {
-                    dlg[0].dismiss();
-                    setEngine(a, "google");
-                }));
-        box.addView(choice(a, (local ? "✓ " : "  ") + "ਐਪ ਦੀ ਆਪਣੀ ਆਵਾਜ਼",
-                LocalVoice.installed(a) ? "ਫ਼ੋਨ ਦੇ ਅੰਦਰ ਹੀ ਚੱਲਦੀ ਹੈ, ਬਿਨਾਂ ਇੰਟਰਨੈੱਟ।"
-                        : "ਫ਼ੋਨ ਦੇ ਅੰਦਰ ਹੀ ਚੱਲਦੀ ਹੈ, ਬਿਨਾਂ ਇੰਟਰਨੈੱਟ। ਪਹਿਲੀ ਵਾਰ " + (LocalVoice.MODEL_BYTES / 1_000_000) + " MB ਡਾਊਨਲੋਡ ਹੋਵੇਗਾ (Wi-Fi ਤੇ ਕਰੋ)।",
-                local, v -> {
-                    dlg[0].dismiss();
-                    if (LocalVoice.installed(a)) setEngine(a, "local"); else downloadVoice(a);
-                }));
-
         box.addView(heading(a, "ਤੁਹਾਡੀ ਪਸੰਦ"));
         box.addView(choice(a, "ਪਸੰਦ / ਨਾਪਸੰਦ ਭੁਲਾਓ", Likes.any(a)
                 ? "ਖ਼ਬਰਾਂ ਤੁਹਾਡੀ ਪਸੰਦ ਮੁਤਾਬਕ ਉੱਪਰ-ਹੇਠਾਂ ਹੋ ਰਹੀਆਂ ਹਨ। ਇਹ ਸਭ ਭੁਲਾ ਕੇ ਮੁੜ ਆਮ ਤਰਤੀਬ।"
@@ -54,6 +39,10 @@ final class SettingsDialog {
         }));
 
         box.addView(heading(a, "ਐਪ"));
+        box.addView(choice(a, "ਐਪ ਸਾਂਝੀ ਕਰੋ", "WhatsApp ਜਾਂ ਕਿਸੇ ਹੋਰ ਤਰੀਕੇ ਨਾਲ ਦੂਜਿਆਂ ਨੂੰ ਭੇਜੋ", false, v -> {
+            dlg[0].dismiss();
+            share(a);
+        }));
         box.addView(choice(a, "ਨਵਾਂ ਵਰਜ਼ਨ ਦੇਖੋ", "ਹੁਣ: " + BuildConfig.VERSION_NAME + " · GitHub ਤੋਂ ਅੱਪਡੇਟ", false, v -> {
             dlg[0].dismiss();
             Updater.checkNow(a);
@@ -62,6 +51,16 @@ final class SettingsDialog {
         ScrollView sv = new ScrollView(a);
         sv.addView(box);
         dlg[0] = new AlertDialog.Builder(a).setTitle("ਸੈਟਿੰਗਾਂ").setView(sv).setNegativeButton("ਬੰਦ ਕਰੋ", null).show();
+    }
+
+    /** Sends the download link (the newest version on GitHub) with a short note, through WhatsApp or any app. */
+    static void share(Activity a) {
+        String text = "ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ — ਅੱਜ ਦੀਆਂ ਖ਼ਬਰਾਂ ਪੰਜਾਬੀ ਵਿੱਚ, ਪੜ੍ਹੋ ਜਾਂ ਸੁਣੋ। ਖ਼ਬਰਨਾਮਾ, ਲਾਈਵ ਟੀਵੀ ਅਤੇ ਬਹਿਸਾਂ।\n\n"
+                + "ਐਪ ਇੱਥੋਂ ਡਾਊਨਲੋਡ ਕਰੋ (ਪੰਨੇ ਤੇ .apk ਫ਼ਾਈਲ ਦਬਾਓ, ਫਿਰ ਇੰਸਟਾਲ ਕਰੋ):\n"
+                + "https://github.com/arpanjot24/punjabi-khabran/releases/latest";
+        android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text);
+        a.startActivity(android.content.Intent.createChooser(send, "ਐਪ ਸਾਂਝੀ ਕਰੋ"));
     }
 
     private static TextView heading(Activity a, String s) {
@@ -94,44 +93,5 @@ final class SettingsDialog {
         t.setLayoutParams(lp);
         t.setOnClickListener(click);
         return t;
-    }
-
-    private static void setEngine(Activity a, String engine) {
-        Ui.prefs(a).edit().putString("engine", engine).apply();
-        Playback.get(a).speaker.reloadEngine();
-        Toast.makeText(a, "local".equals(engine) ? "ਹੁਣ ਐਪ ਦੀ ਆਪਣੀ ਆਵਾਜ਼ ਪੜ੍ਹੇਗੀ।" : "ਹੁਣ Google ਦੀ ਆਵਾਜ਼ ਪੜ੍ਹੇਗੀ।", Toast.LENGTH_LONG).show();
-    }
-
-    /** The app's own voice has a newer, clearer version: ask once to download it (the old file is replaced). */
-    static void offerNewVoice(Activity a) {
-        new AlertDialog.Builder(a)
-                .setTitle("ਆਵਾਜ਼ ਦਾ ਨਵਾਂ ਰੂਪ")
-                .setMessage("ਐਪ ਦੀ ਆਪਣੀ ਆਵਾਜ਼ ਹੁਣ ਸ਼ਬਦ ਹੋਰ ਸਾਫ਼ ਬੋਲਦੀ ਹੈ ਅਤੇ ਰਫ਼ਤਾਰ ਬਦਲਣ ਤੇ ਵੀ ਸਾਫ਼ ਰਹਿੰਦੀ ਹੈ।\n\n"
-                        + (LocalVoice.MODEL_BYTES / 1_000_000) + " MB ਡਾਊਨਲੋਡ ਹੋਵੇਗਾ (Wi-Fi ਤੇ ਕਰੋ)। ਉਦੋਂ ਤੱਕ Google ਦੀ ਆਵਾਜ਼ ਪੜ੍ਹੇਗੀ।")
-                .setPositiveButton("ਹੁਣੇ ਡਾਊਨਲੋਡ ਕਰੋ", (d, w) -> downloadVoice(a))
-                .setNegativeButton("ਬਾਅਦ ਵਿੱਚ", null)
-                .show();
-    }
-
-    /** Downloads the app's own voice once, showing how far it has got; switches to it when done. */
-    static void downloadVoice(Activity a) {
-        TextView msg = new TextView(a);
-        int p = (int) (24 * a.getResources().getDisplayMetrics().density);
-        msg.setPadding(p, p, p, p);
-        msg.setTextSize(18);
-        msg.setText("ਆਵਾਜ਼ ਡਾਊਨਲੋਡ ਹੋ ਰਹੀ ਹੈ… 0%");
-        AlertDialog dlg = new AlertDialog.Builder(a).setTitle("ਐਪ ਦੀ ਆਪਣੀ ਆਵਾਜ਼").setView(msg).setCancelable(false).show();
-        new Thread(() -> {
-            try {
-                LocalVoice.download(a, pc -> main.post(() -> msg.setText("ਆਵਾਜ਼ ਡਾਊਨਲੋਡ ਹੋ ਰਹੀ ਹੈ… " + pc + "%")));
-                main.post(() -> { dlg.dismiss(); if (!a.isFinishing()) setEngine(a, "local"); });
-            } catch (Exception e) {
-                Ui.log("PNLocal", "download failed: " + e);
-                main.post(() -> {
-                    dlg.dismiss();
-                    Toast.makeText(a, "ਡਾਊਨਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਇੰਟਰਨੈੱਟ ਚੈੱਕ ਕਰਕੇ ਦੁਬਾਰਾ ਕਰੋ।", Toast.LENGTH_LONG).show();
-                });
-            }
-        }).start();
     }
 }

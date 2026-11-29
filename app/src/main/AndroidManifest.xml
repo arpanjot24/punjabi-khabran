@@ -20,7 +20,12 @@
         </intent>
     </queries>
 
+    <!-- works on TVs too (remote control, no touch screen) -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
     <application
+        android:banner="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -29,15 +34,16 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="portrait"
             android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <!-- Android TV: in the TV's app row too -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <activity android:name=".ArticleActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".ArticleActivity" android:exported="false" />
         <receiver android:name=".Updater$Done" android:exported="false" />
 
         <service
@@ -50,8 +56,19 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
-        <activity android:name=".ArchiveActivity" android:exported="false" android:screenOrientation="portrait" />
+        <!-- keeps a live channel's sound going with the screen off -->
+        <service android:name=".TvAudio" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+
+        <activity android:name=".ArchiveActivity" android:exported="false" />
+        <!-- 📺 live TV (family version): the channel list, and the player that may be turned sideways -->
+        <activity android:name=".TvActivity" android:exported="false" />
+        <activity android:name=".TvPlayerActivity" android:exported="false" android:screenOrientation="fullSensor"
+            android:supportsPictureInPicture="true" android:resizeableActivity="true" android:launchMode="singleTask"
+            android:taskAffinity="com.arpanjot.punjabinews.tv" android:autoRemoveFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <activity android:name=".VideoActivity" android:exported="false"
+            android:supportsPictureInPicture="true" android:resizeableActivity="true" android:launchMode="singleTask"
+            android:taskAffinity="com.arpanjot.punjabinews.video" android:autoRemoveFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
     </application>
 </manifest>

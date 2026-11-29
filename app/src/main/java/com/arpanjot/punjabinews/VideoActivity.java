@@ -3,6 +3,7 @@ package com.arpanjot.punjabinews;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -30,12 +31,70 @@ public class VideoActivity extends Activity {
     private TextView status, toYoutube, pauseBtn;
     private boolean playing;
     private String id, title;
+    private boolean debate;
+    private android.view.View bar, scrollView;
+
+    private boolean playingNow() { return playing; }
+
+    /** In the small window only the picture shows. */
+    private void showChrome(boolean on) {
+        if (web == null) return;
+        bar.setVisibility(on ? View.VISIBLE : View.GONE);
+        android.view.ViewGroup body = (android.view.ViewGroup) web.getParent();
+        for (int i = 0; i < body.getChildCount(); i++) { View c = body.getChildAt(i); if (c != web) c.setVisibility(on ? View.VISIBLE : View.GONE); }
+        body.setPadding(on ? pad : 0, on ? pad : 0, on ? pad : 0, on ? pad : 0);
+        if (on) sizePlayer();
+        else web.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, pipHeight));
+    }
+
+    private int pad, pipHeight = ViewGroup.LayoutParams.MATCH_PARENT;
+
+    private void closedFromPip() { finish(); }
+
+    // ---------------------------------------------------------------- picture-in-picture
+
+    private boolean resumed, pip;
+
+    @Override protected void onResume() { super.onResume(); resumed = true; }
+    @Override protected void onPause() { super.onPause(); resumed = false; }
+
+    /** Into a small window in the corner, playing on; false when the phone does not allow it. */
+    private boolean toPip() {
+        if (Build.VERSION.SDK_INT < 26 || !getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false;
+        try {
+            return enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(new android.util.Rational(16, 9)).build());
+        } catch (Exception e) { return false; }
+    }
+
+    /** Going home or to another app: keep playing in the small window. */
+    @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); if (playingNow()) toPip(); }
+
+    /** ‹ ਪਿੱਛੇ: back to the news, the picture keeps playing in the corner. */
+    private void backToNews() {
+        if (playingNow() && toPip()) {
+            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        } else finish();
+    }
+
+    @Override public void onBackPressed() { backToNews(); }
+
+    @Override public void onPictureInPictureModeChanged(boolean in, android.content.res.Configuration c) {
+        super.onPictureInPictureModeChanged(in, c);
+        pip = in;
+        pipHeight = (int) (c.screenHeightDp * getResources().getDisplayMetrics().density);
+        showChrome(!in);
+        // the small window's ✕: it closes without coming back to full screen
+        if (!in) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { if (!resumed && !isFinishing()) closedFromPip(); }, 600);
+    }
+
     private boolean playerReady, ttsDone, started;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        id = PtvVideo.id(this);
-        title = PtvVideo.title(this);
+        debate = getIntent().getStringExtra("yt") != null; // a debate from 🗣 ਬਹਿਸਾਂ, not Punjab Television
+        id = debate ? getIntent().getStringExtra("yt") : PtvVideo.id(this);
+        title = debate ? getIntent().getStringExtra("title") : PtvVideo.title(this);
         if (id == null) { finish(); return; }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         float d = getResources().getDisplayMetrics().density, scale = Ui.scale(this);
@@ -44,6 +103,7 @@ public class VideoActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(getColor(R.color.bg));
         LinearLayout bar = new LinearLayout(this);
+        this.bar = bar;
         bar.setBackgroundColor(getColor(R.color.bar));
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding((int) (10 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
@@ -54,10 +114,12 @@ public class VideoActivity extends Activity {
         Ui.face(back, android.graphics.Typeface.BOLD);
         back.setBackgroundResource(R.drawable.btn_outline);
         back.setPadding((int) (14 * d), (int) (7 * d), (int) (14 * d), (int) (7 * d));
-        back.setOnClickListener(v -> finish());
+        back.setOnClickListener(v -> backToNews());
         bar.addView(back);
         TextView name = new TextView(this);
-        Ui.icons(name, "📺 ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ");
+        Ui.icons(name, debate ? "🗣 " + getIntent().getStringExtra("label") : "📺 ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ");
+        name.setMaxLines(1);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setTextSize(21);
         name.setTextColor(getColor(R.color.text));
         Ui.face(name, android.graphics.Typeface.BOLD);
@@ -68,10 +130,10 @@ public class VideoActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (16 * d);
+        pad = (int) (16 * d);
         body.setPadding(pad, pad, pad, pad);
         TextView kicker = new TextView(this);
-        kicker.setText("ਤਾਜ਼ਾ ਵੀਡੀਓ");
+        kicker.setText(debate ? "ਬਹਿਸ" : "ਤਾਜ਼ਾ ਵੀਡੀਓ");
         kicker.setTextSize(15 * scale);
         kicker.setTextColor(getColor(R.color.accent));
         Ui.face(kicker, android.graphics.Typeface.BOLD);
@@ -147,7 +209,7 @@ public class VideoActivity extends Activity {
         topics.setOrientation(LinearLayout.VERTICAL);
         topics.setPadding(0, (int) (22 * d), 0, (int) (24 * d));
         body.addView(topics);
-        new Thread(() -> fillTopics(topics, scale)).start();
+        if (!debate) new Thread(() -> fillTopics(topics, scale)).start();
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
@@ -304,7 +366,7 @@ public class VideoActivity extends Activity {
             Ui.log("PNVideo", "player state " + s);
             main.post(() -> {
                 // YouTube's states: 1 playing, 2 paused, 0 ended, 3 loading
-                if (s == 1) PtvVideo.markHeard(VideoActivity.this);
+                if (s == 1 && !debate) PtvVideo.markHeard(VideoActivity.this);
                 playing = s == 1 || s == 3;
                 Ui.icons(status, s == 1 ? "🔊 ਚੱਲ ਰਹੀ ਹੈ" : s == 2 ? "⏸ ਰੁਕੀ ਹੋਈ ਹੈ" : s == 0 ? "ਵੀਡੀਓ ਖ਼ਤਮ ਹੋਈ।" : "ਲੋਡ ਹੋ ਰਹੀ ਹੈ…");
                 pauseBtn.setVisibility(View.VISIBLE);
@@ -313,6 +375,21 @@ public class VideoActivity extends Activity {
                 pauseBtn.setTextColor(playing ? 0xFFFFFFFF : getColor(R.color.text));
             });
         }
+    }
+
+    /** The screen turned off or the app left without the small window: YouTube may not play hidden, so it pauses
+     *  (🌙 keeps the sound going with the screen dark instead). */
+    /** Another debate chosen while one plays in the corner: open that one instead. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i.getStringExtra("yt") == null && getIntent().getStringExtra("yt") == null) return;
+        setIntent(i);
+        recreate();
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        if (!pip && web != null && !isFinishing()) web.evaluateJavascript("pause()", null);
     }
 
     @Override protected void onDestroy() {
