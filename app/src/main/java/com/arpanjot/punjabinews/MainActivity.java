@@ -36,10 +36,10 @@ public class MainActivity extends Activity {
     // the last "tab" opens the archive of earlier days instead of a list
     // Ui.L("🗣 ਬਹਿਸਾਂ"): the TV channels' daily debates (family version only); live TV is the 📺 button in the top bar
     private static final int HEADLINES = -1, IMPORTANT = 0, ARCHIVE = -2, DEBATES = -3, DEFAULT_TAB = 1;
-    private static final String[] BASE_NAMES = {Ui.L("📋 ਸੁਰਖ਼ੀਆਂ"), Ui.L("⭐ ਅਹਿਮ"), Ui.L("ਲੇਖ"), Ui.L("🔬 ਵਿਗਿਆਨ"), Ui.L("ਮੁੱਖ ਖ਼ਬਰਾਂ"), Ui.L("ਪੰਜਾਬ"), Ui.L("ਦੇਸ਼"),
+    private static final String[] BASE_NAMES = {Ui.L("📋 ਸੁਰਖ਼ੀਆਂ"), Ui.L("⭐ ਅਹਿਮ"), Ui.L("ਲੇਖ"), Ui.L("🔬 ਵਿਗਿਆਨ"), Ui.L("💰 ਪੈਸਾ"), Ui.L("ਮੁੱਖ ਖ਼ਬਰਾਂ"), Ui.L("ਪੰਜਾਬ"), Ui.L("ਦੇਸ਼"),
             Ui.L("ਦੁਨੀਆ"), Ui.L("ਖੇਡਾਂ"), Ui.L("📅 ਪੁਰਾਣੀਆਂ")};
     private static final int[] BASE_CATS = {HEADLINES, IMPORTANT, NewsRepository.CAT_LEKH, NewsRepository.CAT_VIGYAN,
-            NewsRepository.CAT_MAIN, NewsRepository.CAT_PUNJAB, NewsRepository.CAT_DESH, NewsRepository.CAT_DUNIYA,
+            NewsRepository.CAT_PAISA, NewsRepository.CAT_MAIN, NewsRepository.CAT_PUNJAB, NewsRepository.CAT_DESH, NewsRepository.CAT_DUNIYA,
             NewsRepository.CAT_KHED, ARCHIVE};
     private static final String[] TAB_NAMES = tabNames();
     private static final int[] TAB_CATS = tabCats();
@@ -276,6 +276,7 @@ public class MainActivity extends Activity {
         });
         ImageLoader.get(this).prune(4L * 86400000L);
         NewsAlert.schedule(this); // news notifications, a few times a day
+        NewsRefresh.schedule(this); // the news gathered in the background, so it is fresh on opening
         live = this;
         if (b == null && Ui.tv(this) && Ui.langChosen(this)) startActivity(new Intent(this, TvHomeActivity.class)); // a TV: its own home screen
         if (!Ui.langChosen(this)) Ui.askLang(this); // first start: ਪੰਜਾਬੀ or English?
@@ -929,6 +930,18 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (BuildConfig.DEBUG && i.getBooleanExtra("audit", false)) { // testing: does each paper give its full text?
+            final List<NewsItem> snap = new ArrayList<>(repo.cached());
+            new Thread(() -> {
+                java.util.Map<String, Integer> per = new java.util.HashMap<>();
+                for (NewsItem n : snap) {
+                    if (per.merge(n.source, 1, Integer::sum) > 2) continue;
+                    Ui.log("PNAudit", n.source + " | " + repo.audit(n) + " | " + n.link);
+                }
+                Ui.log("PNAudit", "done");
+            }, "audit").start();
+            return;
+        }
         if (i.getBooleanExtra("bulletin", false)) { toggleBulletin(); return; } // "--ez bulletin true" (testing)
         if (i.getBooleanExtra("radio", false)) { speaker.stop(); radio.toggle(); return; } // "--ez radio true"
         if (i.getBooleanExtra("video", false)) { startActivity(new Intent(this, VideoActivity.class)); return; } // "--ez video true"
@@ -1022,7 +1035,13 @@ public class MainActivity extends Activity {
         if (all.isEmpty()) empty.setText(R.string.loading);
         bg.execute(() -> {
             List<NewsItem> got = null;
-            try { got = repo.refresh(); } catch (Exception ignored) { }
+            try {
+                got = repo.refresh(early -> main.post(() -> { // most papers in: shown at once, the rest join
+                    if (isFinishing() || early.isEmpty()) return;
+                    all = early;
+                    show();
+                }));
+            } catch (Exception ignored) { }
             final List<NewsItem> res = got;
             main.post(() -> {
                 pull.setRefreshing(false);
@@ -1134,6 +1153,8 @@ public class MainActivity extends Activity {
             if (!free.isEmpty()) { rows.add(new Freebies(free)); storyNo.add(storyCount); }
         } else if (cat == DEBATES) {
             buildDebates();
+        } else if (cat == NewsRepository.CAT_PAISA) {
+            buildMoney();
         } else {
             // today first; editorials keep their week. On a quiet morning yesterday's stories fill in.
             boolean lekh = cat == NewsRepository.CAT_LEKH;
@@ -1349,6 +1370,59 @@ public class MainActivity extends Activity {
      * The debates tab: what is on air right now (opens the live channel), then each day's debates — the
      * channels, shows and subjects you like first, the ones you dislike at the end of their day.
      */
+    /** 💰 ਪੈਸਾ: Sensex, Nifty, the dollar, gold and crude on top; then the money news in four groups. */
+    private void buildMoney() {
+        rows.add(MARKET_ROW);
+        storyNo.add(storyCount);
+        if (Money.due(this) && !marketsLoading) {
+            marketsLoading = true;
+            details.execute(() -> {
+                boolean changed = Money.fetch(getApplicationContext());
+                main.post(() -> { marketsLoading = false; if (changed && !isFinishing()) adapter.notifyDataSetChanged(); });
+            });
+        }
+        long since = System.currentTimeMillis() - 36 * 3600_000L;
+        List<List<NewsItem>> groups = new ArrayList<>();
+        for (int g = 0; g < 4; g++) groups.add(new ArrayList<>());
+        for (NewsItem n : all) if ((n.cats & NewsRepository.CAT_PAISA) != 0 && n.time >= since) groups.get(Money.group(n)).add(n);
+        for (int g = 0; g < 4; g++) {
+            List<NewsItem> l = groups.get(g);
+            if (l.isEmpty()) continue;
+            l.sort((a, b) -> Long.compare(b.time, a.time));
+            rows.add(Money.title(g));
+            storyNo.add(storyCount);
+            for (int k = 0; k < Math.min(12, l.size()); k++) { rows.add(l.get(k)); storyNo.add(++storyCount); }
+        }
+        rows.add(ARCHIVE_BUTTON);
+        storyNo.add(storyCount);
+    }
+
+    private boolean marketsLoading;
+    private static final Object MARKET_ROW = new Object();
+
+    /** The day's money numbers, in a box (a tap fetches them again). */
+    private View marketRow(View v) {
+        TextView t = v instanceof TextView ? (TextView) v : new TextView(this);
+        float d = getResources().getDisplayMetrics().density;
+        String line = Money.line(this);
+        String when = Money.at(this) > 0 ? Ui.ago(Money.at(this)) : "";
+        t.setText(line.isEmpty() ? Ui.L("ਅੱਜ ਦੇ ਭਾਅ ਆ ਰਹੇ ਹਨ…") : Ui.L("ਅੱਜ ਦੇ ਭਾਅ") + (when.isEmpty() ? "" : "  ·  " + when) + "\n" + line);
+        t.setTextSize(17 * scale);
+        t.setTextColor(getColor(R.color.text));
+        t.setLineSpacing(0, 1.25f);
+        t.setBackgroundResource(R.drawable.card_bg);
+        int p = (int) (16 * d);
+        t.setPadding(p, p, p, p);
+        AbsListView.LayoutParams lp = new AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        t.setLayoutParams(lp);
+        t.setOnClickListener(x -> {
+            if (marketsLoading) return;
+            marketsLoading = true;
+            details.execute(() -> { Money.fetch(getApplicationContext()); main.post(() -> { marketsLoading = false; adapter.notifyDataSetChanged(); }); });
+        });
+        return t;
+    }
+
     private void buildDebates() {
         Debates.loadGroups(this);
         if (Debates.due(this) && !debatesLoading) {
@@ -1631,12 +1705,12 @@ public class MainActivity extends Activity {
         @Override public int getCount() { return rows.size(); }
         @Override public Object getItem(int i) { return rows.get(i); }
         @Override public long getItemId(int i) { return i; }
-        @Override public int getViewTypeCount() { return 11; }
+        @Override public int getViewTypeCount() { return 12; }
         @Override public int getItemViewType(int i) {
             Object r = rows.get(i);
             return r instanceof String ? 0 : r instanceof Headline ? 2 : r instanceof Freebies ? 3 : r == BULLETIN_BUTTON ? 4
                     : r == ARCHIVE_BUTTON ? 5 : r == RADIO_BUTTON ? 6 : r == VIDEO_BUTTON ? 7 : r instanceof DebateRow ? 8
-                    : r instanceof LiveShow || r == ADD_CHANNEL ? 9 : r instanceof Pair ? 10 : 1;
+                    : r instanceof LiveShow || r == ADD_CHANNEL ? 9 : r instanceof Pair ? 10 : r == MARKET_ROW ? 11 : 1;
         }
         @Override public boolean isEnabled(int i) { return false; } // rows handle their own taps
 
@@ -1650,6 +1724,7 @@ public class MainActivity extends Activity {
             Object row = rows.get(i);
             if (row instanceof Headline) return headlineRow((Headline) row, v, parent);
             if (row == BULLETIN_BUTTON) return bulletinButton(v);
+            if (row == MARKET_ROW) return marketRow(v);
             if (row == ARCHIVE_BUTTON) return archiveButton(v);
             if (row == RADIO_BUTTON) return radioButton(v);
             if (row == VIDEO_BUTTON) return videoButton(v);

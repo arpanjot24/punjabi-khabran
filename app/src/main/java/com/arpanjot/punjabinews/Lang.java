@@ -117,6 +117,15 @@ final class Lang {
           "Seedha Sawal (ਸੀਧਾ ਸਵਾਲ)", "Seedha Sawal", "Rashtravad (ਰਾਸ਼ਟਰਵਾਦ)", "Rashtravad", "Brahmastra (ਬ੍ਰਹਮਾਸਤਰ)", "Brahmastra");
         // ---- story screen
         p("ਹੋਰ ਅਖ਼ਬਾਰਾਂ ਤੋਂ:", "From other papers:", "ਹੋਰ ਅਖ਼ਬਾਰਾਂ ਮੁਤਾਬਕ, ", "Other papers add: ");
+        p("ਇਸ ਵੇਲੇ ਖ਼ਬਰ ਦਾ ਪਾਠ ਨਹੀਂ ਮਿਲਿਆ। ਇੰਟਰਨੈੱਟ ਚੈੱਕ ਕਰਕੇ ਖ਼ਬਰ ਮੁੜ ਖੋਲ੍ਹੋ।", "Couldn't get the story's text just now. Check the internet and open it again.");
+        p("💰 ਪੈਸਾ", "💰 Money", "👛 ਤੁਹਾਡੀ ਜੇਬ · ਭਾਅ, ਟੈਕਸ, ਕਰਜ਼ੇ, ਬੱਚਤ", "👛 Your pocket · prices, tax, loans, savings",
+                "🌾 ਕਿਸਾਨ ਤੇ ਮੰਡੀ", "🌾 Farmers and mandis", "📈 ਬਾਜ਼ਾਰ · ਸ਼ੇਅਰ, ਰੁਪਿਆ, ਸੋਨਾ", "📈 Markets · shares, rupee, gold",
+                "🏭 ਕਾਰੋਬਾਰ ਤੇ ਅਰਥਚਾਰਾ", "🏭 Business and the economy", "ਅੱਜ ਦੇ ਭਾਅ ਆ ਰਹੇ ਹਨ…", "Today's numbers are coming…",
+                "ਅੱਜ ਦੇ ਭਾਅ", "Today's numbers", "ਦ ਹਿੰਦੂ · ਲੇਖ", "The Hindu · Lead", "ਦ ਹਿੰਦੂ · ਵਿਚਾਰ", "The Hindu · Op-ed",
+                "ਇੰਡੀਅਨ ਐਕਸਪ੍ਰੈੱਸ · ਲੇਖ", "The Indian Express · Columns", "ਫ਼ਰੰਟਲਾਈਨ", "Frontline", "ਡੈਕਨ ਹੈਰਲਡ · ਵਿਚਾਰ", "Deccan Herald · Opinion",
+                "ਬਿਜ਼ਨਸ ਸਟੈਂਡਰਡ · ਵਿਚਾਰ", "Business Standard · Opinion", "ਮਿੰਟ · ਵਿਚਾਰ", "Mint · Opinion", "ਬਿਜ਼ਨਸਲਾਈਨ · ਸੰਪਾਦਕੀ", "BusinessLine · Editorial",
+                "ਇਕਨਾਮਿਕ ਟਾਈਮਜ਼", "The Economic Times", "ਦ ਹਿੰਦੂ · ਕਾਰੋਬਾਰ", "The Hindu · Business", "ਬਿਜ਼ਨਸਲਾਈਨ", "BusinessLine",
+                "ਮਿੰਟ", "Mint", "ਬਿਜ਼ਨਸ ਸਟੈਂਡਰਡ", "Business Standard");
         p("ਆਵਾਜ਼ ", "Voice ", " · ਬਦਲੋ", " · change", "ਪੂਰੀ ਖ਼ਬਰ ਨਹੀਂ ਮਿਲੀ। ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।", "Couldn't get the full story. Press the button below.",
           "ਇਹ ਖ਼ਬਰ ਦਾ ਛੋਟਾ ਰੂਪ ਹੈ। ਪੂਰੀ ਖ਼ਬਰ ਲਈ ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।", "This is a short version. For the full story, press the button below.",
           "ਸਾਰ", "Summary", "ਸਾਰ ਦਿਖਾਓ", "Show summary", "ਇਸ ਖ਼ਬਰ ਵਿੱਚ ਸਾਰ ਲਈ ਕਾਫ਼ੀ ਲਿਖਤ ਨਹੀਂ।", "This story is too short to summarise.",

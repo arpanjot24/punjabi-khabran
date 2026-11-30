@@ -220,6 +220,7 @@ final class Importance {
      * war/unrest/neighbour/diaspora angle, and news from elsewhere in India with no national angle.
      */
     static int part(NewsItem n) {
+        if (n.cats == NewsRepository.CAT_PAISA) return NONE; // money news: its own 💰 tab
         if (english(n)) { // an English paper's story in English mode (its words are not in Punjabi): by its section
             if (credibility(n.source) < 1 || (n.cats & NewsRepository.CAT_LEKH) != 0) return NONE;
             if ((n.cats & NewsRepository.CAT_KHED) != 0) return SPORTS;
@@ -431,7 +432,7 @@ final class Importance {
         List<NewsItem> pool = new ArrayList<>();
         for (NewsItem n : recent(all))
             if (!isFreebie(n) && !isOtherStateLocal(n) && !isJunk(n)
-                    && (n.cats & NewsRepository.CAT_VIGYAN) == 0) pool.add(n); // science has its own tab
+                    && (n.cats & NewsRepository.CAT_VIGYAN) == 0 && n.cats != NewsRepository.CAT_PAISA) pool.add(n); // science and money have their own tabs
         Map<NewsItem, Double> sc = new HashMap<>();
         for (NewsItem n : pool) sc.put(n, score(n));
         Collections.sort(pool, (a, b) -> Double.compare(sc.get(b), sc.get(a)));

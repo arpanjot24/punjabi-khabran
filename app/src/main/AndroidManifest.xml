@@ -66,6 +66,8 @@
 
         <!-- news notifications: the most interesting new story, a few times a day -->
         <service android:name=".NewsAlert" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- the news gathered in the background every half hour -->
+        <service android:name=".NewsRefresh" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- "Keep screen on": a tile in the drop-down quick settings -->
         <service android:name=".KeepAwake" android:exported="false" android:foregroundServiceType="specialUse">

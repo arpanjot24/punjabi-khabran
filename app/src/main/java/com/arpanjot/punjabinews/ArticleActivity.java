@@ -85,8 +85,8 @@ public class ArticleActivity extends Activity {
         ImageView img = findViewById(R.id.image);
 
         headline.setText(EnglishNews.title(item));
-        String m = item.source + "  ·  " + Ui.ago(item.time);
-        if (item.english) m += "\n" + getString(R.string.translated);
+        String m = Ui.L(item.source) + "  ·  " + Ui.ago(item.time);
+        if (!Ui.en && item.english && NewsRepository.hasGurmukhi(item.title)) m += "\n" + getString(R.string.translated);
         meta.setText(m);
         body.setText(item.summary);
         translateBtn = findViewById(R.id.translate);
@@ -162,10 +162,10 @@ public class ArticleActivity extends Activity {
                     bodyReady = true;
                     carryOn();
                 } else {
-                    if (item.summary != null) body.setText(item.summary);
-                    status.setText(item.summary == null || item.summary.isEmpty()
-                            ? Ui.L("ਪੂਰੀ ਖ਼ਬਰ ਨਹੀਂ ਮਿਲੀ। ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।")
-                            : Ui.L("ਇਹ ਖ਼ਬਰ ਦਾ ਛੋਟਾ ਰੂਪ ਹੈ। ਪੂਰੀ ਖ਼ਬਰ ਲਈ ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।"));
+                    // what the app has is shown here; the reader is not sent to the website
+                    boolean some = item.summary != null && !item.summary.isEmpty();
+                    if (some) { body.setText(item.summary); status.setVisibility(View.GONE); }
+                    else status.setText(Ui.L("ਇਸ ਵੇਲੇ ਖ਼ਬਰ ਦਾ ਪਾਠ ਨਹੀਂ ਮਿਲਿਆ। ਇੰਟਰਨੈੱਟ ਚੈੱਕ ਕਰਕੇ ਖ਼ਬਰ ਮੁੜ ਖੋਲ੍ਹੋ।"));
                 }
             });
         }).start();
@@ -267,9 +267,9 @@ public class ArticleActivity extends Activity {
         clearMark();
         findViewById(R.id.aiResult).setVisibility(View.GONE); // the summary was in the other language
         headline.setText(en ? enTitle : item.title);
-        String m = item.source + "  ·  " + Ui.ago(item.time);
+        String m = Ui.L(item.source) + "  ·  " + Ui.ago(item.time);
         if (en) m += "\nTranslated from Punjabi by Google Translate · may contain mistakes";
-        else if (item.english) m += "\n" + getString(R.string.translated);
+        else if (!Ui.en && item.english && NewsRepository.hasGurmukhi(item.title)) m += "\n" + getString(R.string.translated);
         meta.setText(m);
         List<String> p = en ? enParas : paParas;
         if (p != null && !p.isEmpty()) { paras = p; body.setText(bodyText(p)); }

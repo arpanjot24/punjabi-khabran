@@ -71,11 +71,15 @@ public class NewsAlert extends JobService {
         List<NewsItem> all;
         try { all = repo.refresh(); } catch (Exception e) { all = repo.cached(); }
         NewsItem best = null;
-        for (NewsItem n : Importance.top(all)) {
-            if (Ui.isRead(c, n.id) || sp.contains("sent:" + n.id) || Likes.vote(c, n.id) < 0) continue;
+        int read = 0, sent = 0;
+        List<NewsItem> top = Importance.top(all);
+        for (NewsItem n : top) {
+            if (Ui.isRead(c, n.id)) { read++; continue; }
+            if (sp.contains("sent:" + n.id) || Likes.vote(c, n.id) < 0) { sent++; continue; }
             best = n;
             break;
         }
+        Ui.log("PNAlert", "top " + top.size() + ", read " + read + ", sent/disliked " + sent + " -> " + (best == null ? "nothing new" : best.title));
         if (best == null) return;
 
         String title = best.title, text = best.summary == null ? "" : best.summary;

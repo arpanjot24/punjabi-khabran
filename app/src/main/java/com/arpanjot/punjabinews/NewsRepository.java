@@ -39,6 +39,8 @@ final class NewsRepository {
     static final int CAT_LEKH = 32;
     /** Science: discoveries, AI research, space, health research, new species, environment (🔬 ਵਿਗਿਆਨ tab). */
     static final int CAT_VIGYAN = 64;
+    /** Money: prices, taxes, loans, farming and mandis, markets, business (💰 ਪੈਸਾ tab). */
+    static final int CAT_PAISA = 128;
     private static final String PT_MAP = "https://www.punjabitribuneonline.com/sitemap/category/";
 
     private static final long KEEP_MS = 2L * 86400000L; // the lists show today; older days live in the Archive
@@ -75,6 +77,25 @@ final class NewsRepository {
             new Source("ਪੰਜਾਬੀ ਟ੍ਰਿਬਿਊਨ · ਲੇਖ", PT_MAP + "6692/sitemap.xml", Kind.SITEMAP, CAT_LEKH, 5, 0, false),
             new Source("ਦ ਹਿੰਦੂ · ਸੰਪਾਦਕੀ", "https://www.thehindu.com/opinion/editorial/feeder/default.rss", Kind.RSS, CAT_LEKH, 4, 0, true),
             new Source("ਇੰਡੀਅਨ ਐਕਸਪ੍ਰੈੱਸ · ਸੰਪਾਦਕੀ", "https://indianexpress.com/section/opinion/editorials/feed/", Kind.RSS, CAT_LEKH, 4, 0, true),
+            // more long reads from papers not seen as the government's own: columns and opinion pages
+            new Source("ਦ ਹਿੰਦੂ · ਲੇਖ", "https://www.thehindu.com/opinion/lead/feeder/default.rss", Kind.RSS, CAT_LEKH, 4, 0, true),
+            new Source("ਦ ਹਿੰਦੂ · ਵਿਚਾਰ", "https://www.thehindu.com/opinion/op-ed/feeder/default.rss", Kind.RSS, CAT_LEKH, 3, 0, true),
+            new Source("ਇੰਡੀਅਨ ਐਕਸਪ੍ਰੈੱਸ · ਲੇਖ", "https://indianexpress.com/section/opinion/columns/feed/", Kind.RSS, CAT_LEKH, 5, 0, true),
+            new Source("ਫ਼ਰੰਟਲਾਈਨ", "https://frontline.thehindu.com/feeder/default.rss", Kind.RSS, CAT_LEKH, 4, 0, true),
+            new Source("ਡੈਕਨ ਹੈਰਲਡ · ਵਿਚਾਰ", "https://www.deccanherald.com/stories.rss?section=opinion", Kind.RSS, CAT_LEKH, 3, 0, true),
+            // the long reads about money (they show in ਲੇਖ)
+            new Source("ਬਿਜ਼ਨਸ ਸਟੈਂਡਰਡ · ਵਿਚਾਰ", "https://www.business-standard.com/rss/opinion-105.rss", Kind.RSS, CAT_LEKH, 4, 0, true),
+            new Source("ਮਿੰਟ · ਵਿਚਾਰ", "https://www.livemint.com/rss/opinion", Kind.RSS, CAT_LEKH, 3, 0, true),
+            new Source("ਬਿਜ਼ਨਸਲਾਈਨ · ਸੰਪਾਦਕੀ", "https://www.thehindubusinessline.com/opinion/editorial/feeder/default.rss", Kind.RSS, CAT_LEKH, 3, 0, true),
+            // 💰 ਪੈਸਾ: money news
+            new Source("ਇਕਨਾਮਿਕ ਟਾਈਮਜ਼", "https://economictimes.indiatimes.com/wealth/rssfeeds/837555174.cms", Kind.RSS, CAT_PAISA, 6, 0, true),
+            new Source("ਇਕਨਾਮਿਕ ਟਾਈਮਜ਼", "https://economictimes.indiatimes.com/news/economy/rssfeeds/1373380680.cms", Kind.RSS, CAT_PAISA, 6, 0, true),
+            new Source("ਇਕਨਾਮਿਕ ਟਾਈਮਜ਼", "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms", Kind.RSS, CAT_PAISA, 5, 0, true),
+            new Source("ਦ ਹਿੰਦੂ · ਕਾਰੋਬਾਰ", "https://www.thehindu.com/business/feeder/default.rss", Kind.RSS, CAT_PAISA, 6, 0, true),
+            new Source("ਬਿਜ਼ਨਸਲਾਈਨ", "https://www.thehindubusinessline.com/economy/agri-business/feeder/default.rss", Kind.RSS, CAT_PAISA, 6, 0, true),
+            new Source("ਬਿਜ਼ਨਸਲਾਈਨ", "https://www.thehindubusinessline.com/markets/feeder/default.rss", Kind.RSS, CAT_PAISA, 4, 0, true),
+            new Source("ਮਿੰਟ", "https://www.livemint.com/rss/money", Kind.RSS, CAT_PAISA, 5, 0, true),
+            new Source("ਬਿਜ਼ਨਸ ਸਟੈਂਡਰਡ", "https://www.business-standard.com/rss/economy-102.rss", Kind.RSS, CAT_PAISA, 5, 0, true),
             // Punjab Television: its website publishes stories through the standard WordPress posts list
             new Source("ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ", "https://punjabtelevision.com", Kind.WPJSON, 0, 30, 6, false),
             new Source("ਚੜ੍ਹਦੀ ਕਲਾ", "https://www.charhdikala.com/feed/", Kind.RSS, CAT_PUNJAB, 10, 4, false),
@@ -174,15 +195,22 @@ final class NewsRepository {
     }
 
     /** Downloads all sources, merges with the cache and saves. Throws if nothing could be loaded. */
-    List<NewsItem> refresh() throws IOException {
+    List<NewsItem> refresh() throws IOException { return refresh(null); }
+
+    /**
+     * Downloads all sources. {@code early} (may be null) gets the list as soon as most sources are in, and again
+     * when all are in, before the English papers' stories are translated (they show in English until then).
+     */
+    List<NewsItem> refresh(java.util.function.Consumer<List<NewsItem>> early) throws IOException {
         Map<String, NewsItem> old = new HashMap<>();
         for (NewsItem n : cached()) old.put(n.id, n);
 
-        ExecutorService pool = Executors.newFixedThreadPool(6);
+        ExecutorService pool = Executors.newFixedThreadPool(10);
+        java.util.concurrent.ExecutorCompletionService<List<NewsItem>> done = new java.util.concurrent.ExecutorCompletionService<>(pool);
         List<Future<List<NewsItem>>> jobs = new ArrayList<>();
         List<Source> sources = new ArrayList<>(java.util.Arrays.asList(SOURCES));
         if (Ui.en) sources.addAll(java.util.Arrays.asList(EN_SOURCES)); // English mode: the main English papers too
-        for (Source s : sources) jobs.add(pool.submit(() -> {
+        for (Source s : sources) jobs.add(done.submit(() -> {
             long t0 = System.currentTimeMillis();
             try {
                 List<NewsItem> got = load(s, old);
@@ -194,18 +222,38 @@ final class NewsRepository {
             }
         }));
         List<NewsItem> fresh = new ArrayList<>();
-        int ok = 0;
-        // never wait more than 45 s in all: a source that hangs is skipped this time and tried again next refresh
-        long deadline = System.currentTimeMillis() + 45_000L;
-        for (Future<List<NewsItem>> j : jobs) {
-            try {
-                fresh.addAll(j.get(Math.max(1, deadline - System.currentTimeMillis()), java.util.concurrent.TimeUnit.MILLISECONDS));
-                ok++;
-            } catch (Exception ignored) { j.cancel(true); }
+        int ok = 0, finished = 0;
+        boolean shown = false;
+        // never wait more than 30 s in all: a source that hangs is skipped this time and tried again next refresh
+        long deadline = System.currentTimeMillis() + 30_000L;
+        while (finished < jobs.size()) {
+            Future<List<NewsItem>> j;
+            try { j = done.poll(Math.max(1, deadline - System.currentTimeMillis()), java.util.concurrent.TimeUnit.MILLISECONDS); }
+            catch (InterruptedException e) { break; }
+            if (j == null) break; // out of time
+            finished++;
+            try { fresh.addAll(j.get()); ok++; } catch (Exception ignored) { }
+            // most papers in: show them now (the slow ones join a moment later)
+            if (!shown && early != null && finished >= jobs.size() * 0.6) { shown = true; early.accept(forLang(merged(old, fresh))); }
         }
+        for (Future<List<NewsItem>> j : jobs) if (!j.isDone()) j.cancel(true);
         pool.shutdownNow();
         if (ok == 0) throw new IOException("no source");
+        List<NewsItem> all = merged(old, fresh);
+        synchronized (this) {
+            items = all;
+            save(all);
+        }
+        if (early != null) early.accept(forLang(all));
+        if (!Ui.en && translateLater(all)) synchronized (this) { save(all); } // the English papers' stories in Punjabi
+        try { Archive.save(ctx, all); } catch (Exception ignored) { }
+        pruneBodies();
+        return forLang(all);
+    }
 
+    /** The cached stories with the fresh ones added (newer copies replace older ones), pruned and de-duplicated. */
+    private List<NewsItem> merged(Map<String, NewsItem> old, List<NewsItem> freshIn) {
+        List<NewsItem> fresh = new ArrayList<>(freshIn);
         Map<String, NewsItem> byId = new LinkedHashMap<>(old);
         Map<String, NewsItem> seenNow = new HashMap<>();
         for (NewsItem n : fresh) {
@@ -221,14 +269,46 @@ final class NewsRepository {
             seenNow.put(n.id, n);
             byId.put(n.id, n);
         }
-        List<NewsItem> all = dedupe(prune(new ArrayList<>(byId.values())));
-        synchronized (this) {
-            items = all;
-            save(all);
+        return dedupe(prune(new ArrayList<>(byId.values())));
+    }
+
+    /**
+     * Punjabi mode: the English papers' new stories, translated together in a few big requests (headline and
+     * summary), after the list is already on screen. False when nothing changed (the translator's limit is used up).
+     */
+    private static boolean translateLater(List<NewsItem> all) {
+        List<NewsItem> want = new ArrayList<>();
+        for (NewsItem n : all) if (n.english && !hasGurmukhi(n.title) && hasGurmukhi(n.source)) want.add(n);
+        boolean changed = false;
+        int i = 0;
+        while (i < want.size() && Translator.anyAvailable()) {
+            List<NewsItem> batch = new ArrayList<>();
+            List<String> texts = new ArrayList<>();
+            int chars = 0;
+            while (i < want.size() && batch.size() < 20 && chars < 3000) {
+                NewsItem n = want.get(i++);
+                String sum = n.summary == null ? "" : n.summary.replace('\n', ' ');
+                batch.add(n);
+                texts.add(n.title.replace('\n', ' '));
+                texts.add(sum.isEmpty() ? "-" : sum);
+                chars += n.title.length() + sum.length();
+            }
+            try {
+                List<String> tr = Translator.toPunjabi(texts);
+                if (tr.size() < texts.size()) break;
+                for (int k = 0; k < batch.size(); k++) {
+                    String t = tr.get(2 * k), s = tr.get(2 * k + 1);
+                    if (!hasGurmukhi(t)) continue;
+                    NewsItem n = batch.get(k);
+                    if (n.enTitle == null) n.enTitle = n.title;
+                    if (n.enSummary == null) n.enSummary = n.summary;
+                    n.title = t;
+                    n.summary = s.equals("-") ? "" : s;
+                    changed = true;
+                }
+            } catch (Exception e) { break; } // the limit is used up: in English for now, tried again next time
         }
-        try { Archive.save(ctx, all); } catch (Exception ignored) { }
-        pruneBodies();
-        return forLang(all);
+        return changed;
     }
 
     synchronized void save() { if (items != null) save(items); }
@@ -272,12 +352,7 @@ final class NewsRepository {
                     n.enTitle = n.title; n.enSummary = n.summary; // the paper's own English (English mode)
                     if (Ui.en) { done.add(n); continue; } // English mode: no Punjabi needed
                     // English mode shows the paper's own English: the story stays even when the Punjabi can't be made
-                    // translation blocked or failed: shown in the paper's own English, translated at a later refresh
-                    if (!Translator.anyAvailable()) { done.add(n); continue; }
-                    try {
-                        List<String> tr = Translator.toPunjabi(java.util.Arrays.asList(n.title, n.summary)); // one request
-                        if (hasGurmukhi(tr.get(0))) { n.title = tr.get(0); n.summary = tr.get(1); }
-                    } catch (Exception ignored) { }
+                    // Punjabi mode: translated together after the list is on screen (translateLater)
                 }
                 done.add(n);
             }
@@ -682,12 +757,17 @@ final class NewsRepository {
         if (cached != null && (n.detailed || !cached.isEmpty())) return cached;
         List<String> paras = new ArrayList<>();
         String ogImage = null, ogDesc = null;
+        boolean untranslated = false; // an English paper's text the translator could not do (its limit): shown in English
         try {
             String html = Http.text(n.link, 1_500_000);
             ogImage = meta(html, "og:image");
             ogDesc = meta(html, "og:description");
             paras = Summarizer.withoutFiller(extract(html, n.link, n.english));
-            if (n.english && !paras.isEmpty()) paras = translate(paras, (n.cats & CAT_LEKH) != 0 ? 14000 : 6000);
+            if (n.english && !paras.isEmpty()) {
+                List<String> en = paras;
+                paras = translate(en, (n.cats & CAT_LEKH) != 0 ? 14000 : 6000);
+                if (paras.isEmpty()) { paras = en; untranslated = true; } // never "open the website" for want of translation
+            }
         } catch (Exception ignored) { }
         boolean changed = false;
         if (n.image == null && ogImage != null && ogImage.startsWith("http")) { n.image = ogImage; changed = true; }
@@ -695,13 +775,24 @@ final class NewsRepository {
             String d = ogDesc != null && hasGurmukhi(ogDesc) ? cleanTitle(ogDesc) : (paras.isEmpty() ? null : paras.get(0));
             if (d != null) { n.summary = shortSummary(d); changed = true; }
         }
-        if (!paras.isEmpty()) writeBody(n.id, paras);
-        n.detailed = true;
+        if (!paras.isEmpty() && !untranslated) writeBody(n.id, paras); // (English text: translated on a later opening)
+        n.detailed = !untranslated;
         if (changed) save();
         return paras;
     }
 
     /** An English paper's own text, untranslated (English mode). */
+    /** Testing: how much of a story's text the app gets from its page (characters), and how. */
+    String audit(NewsItem n) {
+        try {
+            String html = Http.text(n.link, 1_500_000);
+            List<String> p = Summarizer.withoutFiller(extract(html, n.link, n.english));
+            int c = 0;
+            for (String x : p) c += x.length();
+            return c + " chars in " + p.size() + " paras (page " + html.length() / 1000 + " kB)";
+        } catch (Exception e) { return "FAILED " + e; }
+    }
+
     List<String> originalBody(NewsItem n) {
         try {
             String html = Http.text(n.link, 1_500_000);
@@ -756,14 +847,14 @@ final class NewsRepository {
     private static final Pattern IMG = Pattern.compile("<img[^>]+src=\"(https?://[^\"]+)\"");
     /** Where the story text starts on the sites we read (Jagbani, TV9, WordPress sites). */
     private static final String[] START = {"dv_main_news_detail", "ArticleBodyCont", "entry-content", "td-post-content",
-            "story-content", "article-content", "itemprop=\"articleBody\"", "id=\"text\"", "id=\"story_text\""};
+            "story-content", "article-content", "itemprop=\"articleBody\"", "id=\"text\"", "id=\"story_text\"", "rich-text"};
     private static final String[] END = {"nextstorybtn", "related-news", "relatedNews", "jeg_share_bottom", "sharedaddy",
             "tags-links", "post-tags", "<footer"};
 
     private static List<String> extract(String html, String link, boolean english) {
         if (link.contains("bbc.")) {
             Matcher m = MAIN.matcher(html);
-            return htmlParagraphs(m.find() ? m.group() : html, false);
+            return htmlParagraphs(m.find() ? m.group() : html, english); // (BBC World and Science are in English)
         }
         List<String> json = jsonLdParagraphs(html, english);
         int len = 0;
@@ -782,7 +873,16 @@ final class NewsRepository {
         }
         if (json.isEmpty()) { // e.g. Mongabay: the story is the paragraphs inside <main>
             Matcher m = MAIN.matcher(html);
-            if (m.find()) return htmlParagraphs(m.group(), english);
+            if (m.find()) {
+                List<String> p = htmlParagraphs(m.group(), english);
+                if (!p.isEmpty()) return p;
+            }
+        }
+        if (len < 250) { // last resort: the page's long paragraphs (never "open the website" when the text is there)
+            List<String> p = htmlParagraphs(html, english);
+            int plen = 0;
+            for (String x : p) plen += x.length();
+            if (plen > len) return p;
         }
         return json;
     }
