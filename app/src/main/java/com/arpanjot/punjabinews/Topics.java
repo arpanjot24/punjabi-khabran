@@ -24,9 +24,14 @@ final class Topics {
     static final class Index {
         private final Map<String, Integer> df = new HashMap<>();
         private final int rareAt;
+        // each story's words, worked out once (comparing hundreds of stories with each other is fast then)
+
+        Set<String> title(NewsItem n) { return words(n)[0]; }
+
+        Set<String> full(NewsItem n) { return words(n)[1]; }
 
         Index(List<NewsItem> items) {
-            for (NewsItem n : items) for (String w : terms(n.title + " " + first(n.summary))) df.merge(w, 1, Integer::sum);
+            for (NewsItem n : items) for (String w : full(n)) df.merge(w, 1, Integer::sum);
             rareAt = Math.max(2, items.size() / 80);
         }
 
@@ -36,15 +41,13 @@ final class Topics {
     /** True when a and b tell the same news (another paper's version, or another side of the same event). */
     static boolean same(Index ix, NewsItem a, NewsItem b) {
         if (Math.abs(a.time - b.time) > DAY_AND_A_BIT) return false;
-        Set<String> ta = terms(a.title), tb = terms(b.title);
+        Set<String> ta = ix.title(a), tb = ix.title(b);
         if (mostlySame(ta, tb)) return true;
         int titleRare = 0;
         for (String w : ta) if (tb.contains(w) && ix.rare(w)) titleRare++;
         if (titleRare < 2) return false; // one shared name is not enough (two stories about the same person)
         if (titleRare >= 3) return true;
-        Set<String> fa = new HashSet<>(ta), fb = new HashSet<>(tb);
-        fa.addAll(terms(first(a.summary)));
-        fb.addAll(terms(first(b.summary)));
+        Set<String> fa = ix.full(a), fb = ix.full(b);
         int allRare = 0;
         for (String w : fa) if (fb.contains(w) && ix.rare(w)) allRare++;
         return allRare >= 3;
@@ -101,6 +104,31 @@ final class Topics {
             "live", "updates", "first", "last", "day", "days", "news", "ਸਾਲ", "ਦਿਨ", "ਖ਼ਬਰਾਂ", "ਖ਼ਬਰ", "ਵੱਡੀਆਂ", "ਤਾਜ਼ਾ", "ਲਾਈਵ",
             "ਦੇ", "ਦੀ", "ਦਾ", "ਨੇ", "ਨੂੰ", "ਵਿੱਚ", "ਵਿਚ", "ਤੋਂ", "ਅਤੇ", "ਲਈ", "ਨਾਲ", "ਕੀਤਾ", "ਕੀਤੀ", "ਹੈ", "ਹਨ", "ਗਿਆ",
             "ਗਈ", "ਤੇ", "ਵੱਲੋਂ", "ਕਿਹਾ", "ਬਾਰੇ", "ਇਸ", "ਉਸ", "ਕਰਨ", "ਹੋਈ", "ਹੋਇਆ", "ਰਹੇ", "ਰਹੀ"));
+
+    private static final Map<String, Set<String>> TERMS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** Each story's {headline words, headline + first-sentence words}, kept while the story is (until its text changes). */
+    private static final Map<NewsItem, Object[]> STORY = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    @SuppressWarnings("unchecked")
+    static Set<String>[] words(NewsItem n) {
+        Object[] w = STORY.get(n);
+        if (w == null || w[2] != n.title || w[3] != n.summary) {
+            Set<String> t = terms(n.title), f = new HashSet<>(t);
+            f.addAll(terms(first(n.summary)));
+            w = new Object[]{t, f, n.title, n.summary};
+            STORY.put(n, w);
+        }
+        return new Set[]{(Set<String>) w[0], (Set<String>) w[1]};
+    }
+
+    /** terms(), remembered for each text (the same headlines are compared on every list). */
+    static Set<String> cachedTerms(String s) {
+        if (s == null) return new HashSet<>();
+        Set<String> t = TERMS.get(s);
+        if (t == null) { t = terms(s); TERMS.put(s, t); }
+        return t;
+    }
 
     /** The words that can name a story (3+ letters, not the common joining words). */
     static Set<String> terms(String s) {

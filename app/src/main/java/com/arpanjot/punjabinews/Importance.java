@@ -139,7 +139,11 @@ final class Importance {
             "ਰਾਸ਼ੀ|ਜੋਤਿਸ਼|ਵਾਸਤੂ|ਮੁਹੂਰਤ|ਹੁਕਮਨਾਮਾ|ਕਿਸਮਤ|ਟੋਟਕ|ਵੱਡੀਆਂ ਖ਼ਬਰਾਂ|ਵੱਡੀਆਂ ਖਬਰਾਂ|ਵਜੇ ਦੀਆਂ|ਸੁਰਖ਼ੀਆਂ|ਸੁਰਖੀਆਂ|"
                     + "ਸ਼ੁਭ ਸਮਾਂ|ਅੱਜ ਦਾ ਪੰਚਾਂਗ");
 
-    static boolean isJunk(NewsItem n) { return JUNK.matcher(fold(n.title)).find(); }
+    static boolean isJunk(NewsItem n) {
+        Memo m = memo(n);
+        if (m.junk < 0) m.junk = (byte) (JUNK.matcher(fold(n.title)).find() ? 1 : 0);
+        return m.junk == 1;
+    }
 
     /** Words that make a story bad news (so not the bulletin's "good news", even if it says "ਸਫਲ" in "ਅਸਫਲ"). */
     private static final Pattern BAD_NEWS = compile("ਮੌਤ|ਹਮਲ|ਜੰਗ|ਅਸਫ|ਨਿੰਦ|ਘੁਟਾਲ|ਦੋਸ਼|ਮੁਕੱਦਮ|ਜਿਨਸੀ|ਸ਼ੋਸ਼ਣ|ਸੰਕਟ");
@@ -220,6 +224,12 @@ final class Importance {
      * war/unrest/neighbour/diaspora angle, and news from elsewhere in India with no national angle.
      */
     static int part(NewsItem n) {
+        Memo m = memo(n);
+        if (m.part == -99) m.part = partOf(n);
+        return m.part;
+    }
+
+    private static int partOf(NewsItem n) {
         if (n.cats == NewsRepository.CAT_PAISA) return NONE; // money news: its own 💰 tab
         if (english(n)) { // an English paper's story in English mode (its words are not in Punjabi): by its section
             if (credibility(n.source) < 1 || (n.cats & NewsRepository.CAT_LEKH) != 0) return NONE;
@@ -244,16 +254,52 @@ final class Importance {
      * very big politics, which come first there.
      */
     static double rank(NewsItem n, double score, int part) {
-        String title = fold(n.title).trim();
-        double r = score;
-        if (title.contains("?")) r -= 1.5;                       // a question: opinion, an explainer or a teaser
-        java.util.regex.Matcher cb = CLICKBAIT.matcher(title);
-        for (int k = 0; k < 2 && cb.find(); k++) r -= 1.5;
-        if (n.english && title.matches("^['\"‘“].*")) r -= 2;    // opens with a quote: a feature, not an event
-        if (kind(n) == CLAIM && n.cov <= 1) r -= 1.5;             // one side's statement that no other paper carries
-        if (part == DESH || part == PUNJAB_PART) r += 1.5 * development(n) + (bigPolitics(n) ? 4 : 0);
-        if (part == SCIENCE) r += SCIENCE_WORDS.matcher(title).find() ? 3 : SCIENCE_WORDS.matcher(text(n)).find() ? 1 : -2;
+        Memo m = memo(n);
+        if (Double.isNaN(m.rank)) { // the story's own words: worked out once
+            String title = fold(n.title).trim();
+            double r = 0;
+            if (title.contains("?")) r -= 1.5;                       // a question: opinion, an explainer or a teaser
+            java.util.regex.Matcher cb = CLICKBAIT.matcher(title);
+            for (int k = 0; k < 2 && cb.find(); k++) r -= 1.5;
+            if (n.english && title.matches("^['\"‘“].*")) r -= 2;    // opens with a quote: a feature, not an event
+            if (kind(n) == CLAIM && n.cov <= 1) r -= 1.5;             // one side's statement that no other paper carries
+            m.rank = r;
+            m.dev = 1.5 * development(n) + (bigPolitics(n) ? 4 : 0);
+            m.sci = SCIENCE_WORDS.matcher(title).find() ? 3 : SCIENCE_WORDS.matcher(text(n)).find() ? 1 : -2;
+        }
+        double r = score + m.rank;
+        if (part == DESH || part == PUNJAB_PART) r += m.dev;
+        if (part == SCIENCE) r += m.sci;
         return r;
+    }
+
+    // ---------------------------------------------------------------- each story's checks, remembered
+    // (hundreds of stories, dozens of word patterns each: worked out once, not on every tab click)
+
+    private static final class Memo {
+        String title, summary; int cats, cov;
+        double score = Double.NaN, rank = Double.NaN, dev, sci;
+        int part = -99;
+        byte freebie = -1, otherLocal = -1, junk = -1;
+    }
+
+    private static final Map<NewsItem, Memo> MEMO = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static Memo memo(NewsItem n) {
+        Memo m = MEMO.get(n);
+        if (m == null || m.title != n.title || m.summary != n.summary || m.cats != n.cats || m.cov != n.cov) {
+            m = new Memo();
+            m.title = n.title; m.summary = n.summary; m.cats = n.cats; m.cov = n.cov;
+            MEMO.put(n, m);
+        }
+        return m;
+    }
+
+    /** Works out every story's checks ahead (a background thread), so the lists open at once. */
+    static void prepare(List<NewsItem> all) {
+        for (NewsItem n : new ArrayList<>(all)) {
+            try { int p = part(n); rank(n, score(n), p); isFreebie(n); kindLabel(n); Topics.words(n); } catch (Exception ignored) { }
+        }
     }
 
     /** How many different development topics a story touches (0–3). */
@@ -318,6 +364,12 @@ final class Importance {
     static boolean english(NewsItem n) { return Ui.en && n.english && !NewsRepository.hasGurmukhi(n.title); }
 
     static boolean isOtherStateLocal(NewsItem n) {
+        Memo m = memo(n);
+        if (m.otherLocal < 0) m.otherLocal = (byte) (otherStateLocal(n) ? 1 : 0);
+        return m.otherLocal == 1;
+    }
+
+    private static boolean otherStateLocal(NewsItem n) {
         if (english(n)) return false;
         if (isWorld(n) || (n.cats & (NewsRepository.CAT_KHED | NewsRepository.CAT_VIGYAN | NewsRepository.CAT_LEKH)) != 0) return false;
         String t = text(n), title = fold(n.title);
@@ -328,7 +380,7 @@ final class Importance {
         return n.english && (n.cats & NewsRepository.CAT_DESH) != 0 && (n.cats & NewsRepository.CAT_PUNJAB) == 0;
     }
 
-    static double score(NewsItem n) {
+    private static double scoreText(NewsItem n) {
         String text = text(n);
         double s = 0;
         int wide = 0, narrow = 0;
@@ -347,6 +399,14 @@ final class Importance {
         // India's own teams and players: matches the whole country follows
         if ((n.cats & NewsRepository.CAT_KHED) != 0
                 && (text.contains("ਭਾਰਤ") || text.contains("ਟੀਮ ਇੰਡੀਆ") || text.contains("India"))) s += 3;
+        return s;
+    }
+
+    /** How important a story is (its text worked out once; its age and the reader's likes each time). */
+    static double score(NewsItem n) {
+        Memo m = memo(n);
+        if (Double.isNaN(m.score)) m.score = scoreText(n);
+        double s = m.score;
         long age = System.currentTimeMillis() - n.time;
         if (age < 12 * 3600000L) s += 1;
         s += Likes.boost(n); // what this reader likes / dislikes
@@ -367,6 +427,12 @@ final class Importance {
             "ਸਰਕਾਰ|ਮੁੱਖ ਮੰਤਰੀ|ਸੀਐੱਮ|ਸੀਐਮ|CM|ਮੰਤਰੀ|ਐਲਾਨ|ਚੋਣ|ਵੋਟ|ਕਾਂਗਰਸ|ਭਾਜਪਾ|BJP|ਆਮ ਆਦਮੀ ਪਾਰਟੀ|'ਆਪ'|AAP|ਅਕਾਲੀ|ਵਾਅਦ|ਯੋਜਨਾ|ਸਕੀਮ");
 
     static boolean isFreebie(NewsItem n) {
+        Memo m = memo(n);
+        if (m.freebie < 0) m.freebie = (byte) (freebie(n) ? 1 : 0);
+        return m.freebie == 1;
+    }
+
+    private static boolean freebie(NewsItem n) {
         String text = text(n);
         return FREEBIE.matcher(text).find() && POLITICAL.matcher(text).find();
     }

@@ -73,13 +73,33 @@ public class MainActivity extends Activity {
         final Set<String> w;
         /** The same story from other papers, shown as "+2 ਹੋਰ ਅਖ਼ਬਾਰ" on this line instead of lines of their own. */
         final List<NewsItem> more = new ArrayList<>();
+        List<String[]> extras; // the other papers' new facts (worked out once)
         Headline(NewsItem n, int no) { this.n = n; this.no = no; this.w = words(n.title); }
     }
 
     /** The line already showing this topic (another paper's version of it, or the same event), or null. */
     private static Headline sameAs(List<Headline> shown, NewsItem n) {
-        for (Headline h : shown) if (topicIx != null ? Topics.same(topicIx, n, h.n) : sameStory(words(n.title), h.w)) return h;
+        if (topicIx == null) {
+            for (Headline h : shown) if (sameStory(words(n.title), h.w)) return h;
+            return null;
+        }
+        // only the lines sharing one of this headline's rare words can be the same topic
+        java.util.Set<Headline> cand = new java.util.LinkedHashSet<>();
+        for (String w : topicIx.title(n)) {
+            if (!topicIx.rare(w)) continue;
+            List<Headline> l = byWord.get(w);
+            if (l != null) cand.addAll(l);
+        }
+        for (Headline h : shown) if (cand.contains(h) && Topics.same(topicIx, n, h.n)) return h;
         return null;
+    }
+
+    /** Each line by the rare words of its headline (for sameAs). */
+    private static final java.util.Map<String, List<Headline>> byWord = new java.util.HashMap<>();
+
+    private static void indexLine(Headline h) {
+        if (topicIx == null) return;
+        for (String w : topicIx.title(h.n)) if (topicIx.rare(w)) byWord.computeIfAbsent(w, k -> new ArrayList<>()).add(h);
     }
 
     /** The day's words (which are rare, so name a story), made with each plan. */
@@ -267,12 +287,14 @@ public class MainActivity extends Activity {
 
         bg.execute(() -> {
             List<NewsItem> cached = repo.cached();
-            main.post(() -> {
+            main.post(() -> { // the stories at once (ਸੁਰਖ਼ੀਆਂ and ⭐ ਅਹਿਮ a moment later, when ready)
                 all = cached;
                 show();
                 openFromAlert(getIntent());
                 if (System.currentTimeMillis() - repo.lastFetch() > STALE_MS || cached.isEmpty()) refresh();
             });
+            Importance.prepare(cached); // every story's checks, off the screen's thread
+            main.post(() -> { readyList = cached; if (all == cached && !isFinishing()) show(); });
         });
         ImageLoader.get(this).prune(4L * 86400000L);
         NewsAlert.schedule(this); // news notifications, a few times a day
@@ -420,7 +442,8 @@ public class MainActivity extends Activity {
         else if (!Ui.en && n.english) meta += "  ·  ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ (ਮੁਫ਼ਤ ਅਨੁਵਾਦ ਦੀ ਹੱਦ ਪੂਰੀ)";
         if (!h.more.isEmpty()) {
             meta += "  ·  +" + h.more.size() + Ui.L(" ਹੋਰ ਅਖ਼ਬਾਰ");
-            List<String[]> ex = Topics.extras(n, h.more, 2);
+            if (h.extras == null) h.extras = Topics.extras(n, h.more, 2);
+            List<String[]> ex = h.extras;
             if (!ex.isEmpty()) {
                 meta += "\n" + Ui.L("ਹੋਰ ਅਖ਼ਬਾਰਾਂ ਤੋਂ:");
                 for (String[] e : ex) meta += "\n•  " + e[0] + "  (" + Ui.L(e[1]) + ")";
@@ -611,7 +634,17 @@ public class MainActivity extends Activity {
     }
 
     /** Words of a headline, for telling whether two papers' headlines are the same story. */
+    private static final java.util.Map<String, Set<String>> WORDS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     private static Set<String> words(String title) {
+        Set<String> got = WORDS.get(title);
+        if (got != null) return got;
+        Set<String> w = wordsOf(title);
+        WORDS.put(title, w);
+        return w;
+    }
+
+    private static Set<String> wordsOf(String title) {
         Set<String> w = new HashSet<>();
         for (String s : title.replaceAll("[\\p{Punct}'’‘“”।…|]", " ").split("\\s+")) if (s.length() >= 3) w.add(s);
         return w;
@@ -635,7 +668,9 @@ public class MainActivity extends Activity {
      * read again. Only established sources are read out.
      */
     private void buildPlan(List<NewsItem> today, java.util.Map<NewsItem, Double> score) {
+        long q0 = SystemClock.uptimeMillis();
         topicIx = new Topics.Index(today);
+        Ui.log("PNTiming", "topic index " + (SystemClock.uptimeMillis() - q0) + "ms");
         plan.clear();
         bulletinNo.clear();
         heardToday = 0;
@@ -662,15 +697,10 @@ public class MainActivity extends Activity {
             if (seen) heard.items.add(n); else fresh.add(n);
         }
         heardToday = heard.items.size();
+        Ui.log("PNTiming", "heard check " + (SystemClock.uptimeMillis() - q0) + "ms");
 
         // the day's good news: the most hopeful new story from a trusted source
-        NewsItem best = null;
-        int bestH = 0;
-        for (NewsItem n : fresh) {
-            int h = Importance.goodNews(n);
-            if (h > bestH) { best = n; bestH = h; }
-        }
-        best = null; // no "good news" part: the news is told as it is
+        NewsItem best = null; // no "good news" part: the news is told as it is
 
         // development stories and very big politics rank higher within the country and Punjab parts
         java.util.Map<NewsItem, Double> rank = new java.util.HashMap<>();
@@ -682,6 +712,7 @@ public class MainActivity extends Activity {
             if (n == best) continue;
             if (part == Importance.NONE) notRead.add(n); else byPart[part].pool.add(n);
         }
+        Ui.log("PNTiming", "ranks " + (SystemClock.uptimeMillis() - q0) + "ms");
         java.util.Comparator<NewsItem> byRank = (a, b) -> {
             int c = Double.compare(rank.get(b), rank.get(a));
             return c != 0 ? c : Long.compare(b.time, a.time);
@@ -735,8 +766,12 @@ public class MainActivity extends Activity {
     }
 
     /** Rough speaking time of a story in the bulletin (headline a little slower, a key point or two, pauses). */
+    private static final java.util.Map<String, Integer> SPOKEN_LEN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     private long estimateMs(NewsItem n, int points) {
-        double chars = Speech.spokenTitle(n.title).length() * 1.15 + 12; // Ui.L("ਖ਼ਬਰ 12।")
+        Integer len = SPOKEN_LEN.get(n.title); // (the spoken form of each headline worked out once)
+        if (len == null) { len = Speech.spokenTitle(n.title).length(); SPOKEN_LEN.put(n.title, len); }
+        double chars = len * 1.15 + 12; // Ui.L("ਖ਼ਬਰ 12।")
         int sum = n.summary == null ? 0 : n.summary.length();
         for (int i = 0; i < points; i++) chars += sum > 40 ? Math.min(170, Math.max(60, sum / points)) : 120;
         return (long) (chars * 1000 / (CHARS_PER_SEC * speaker.rate())) + 350L * points + 900 + 400;
@@ -1038,15 +1073,18 @@ public class MainActivity extends Activity {
             try {
                 got = repo.refresh(early -> main.post(() -> { // most papers in: shown at once, the rest join
                     if (isFinishing() || early.isEmpty()) return;
+                    if (!prepared(early)) return; // (its checks are worked out first, off the screen's thread)
                     all = early;
                     show();
                 }));
             } catch (Exception ignored) { }
+            if (got != null) Importance.prepare(got); // (new and translated stories: their checks worked out here)
             final List<NewsItem> res = got;
             main.post(() -> {
                 pull.setRefreshing(false);
                 if (res != null) {
                     all = res;
+                    readyList = res; // (its checks were worked out above)
                     List<String> ids = new ArrayList<>();
                     for (NewsItem n : res) ids.add(n.id);
                     Ui.keepReadOnly(this, ids);
@@ -1061,6 +1099,32 @@ public class MainActivity extends Activity {
             });
         });
     }
+
+    /**
+     * True when every story's importance checks are already worked out; else works them out in the background
+     * and shows the list again when done (the screen never waits for them).
+     */
+    private boolean prepared(List<NewsItem> l) {
+        final List<NewsItem> snap = new ArrayList<>(l);
+        if (preparedFor == snap.size() && preparedAll == l) return true;
+        details.execute(() -> {
+            Importance.prepare(snap);
+            main.post(() -> {
+                if (isFinishing()) return;
+                preparedFor = snap.size();
+                preparedAll = l;
+                all = l;
+                readyList = l;
+                show();
+            });
+        });
+        return false;
+    }
+
+    private int preparedFor = -1;
+    /** The list whose stories' checks are all worked out (ਸੁਰਖ਼ੀਆਂ and ⭐ ਅਹਿਮ are built only from it). */
+    private List<NewsItem> readyList;
+    private List<NewsItem> preparedAll;
 
     /**
      * Punjabi mode: when Google's free translation is used up (for this internet connection, for the day), the
@@ -1095,18 +1159,25 @@ public class MainActivity extends Activity {
         storyCount = 0;
         int cat = TAB_CATS[tab];
         long since = Importance.todayStart();
-        if (cat == HEADLINES) {
+        if ((cat == HEADLINES || cat == IMPORTANT) && all != readyList && !all.isEmpty()) {
+            // the stories' importance is still being worked out (a few seconds after start): not on this thread
+            rows.add(Ui.L("ਖ਼ਬਰਾਂ ਅਹਿਮੀਅਤ ਮੁਤਾਬਕ ਲਗਾਈਆਂ ਜਾ ਰਹੀਆਂ ਹਨ…"));
+            storyNo.add(0);
+        } else if (cat == HEADLINES) {
             // today's news only (no editorials), grouped and numbered the way the ਖ਼ਬਰਨਾਮਾ reads it;
             // older days are in 📅 ਪੁਰਾਣੀਆਂ ਖ਼ਬਰਾਂ
             List<NewsItem> today = new ArrayList<>();
             java.util.Map<NewsItem, Double> score = new java.util.HashMap<>(); // worked out once per story
+            long ts = SystemClock.uptimeMillis();
             for (NewsItem n : all) {
                 if ((n.cats & NewsRepository.CAT_LEKH) != 0 || n.time < since) continue;
                 today.add(n);
                 score.put(n, Importance.score(n) - (Importance.isFreebie(n) ? 4 : 0)); // handouts sink to the bottom
             }
             long t0 = SystemClock.uptimeMillis();
+            Ui.log("PNTiming", "scores " + (t0 - ts) + "ms");
             buildPlan(today, score);
+            Ui.log("PNTiming", "buildPlan " + (SystemClock.uptimeMillis() - t0) + "ms");
             if (!today.isEmpty()) {
                 rows.add(Ui.dayLabel(Ui.dayStart(System.currentTimeMillis())) + Ui.L(" · ਅਹਿਮੀਅਤ ਦੇ ਹਿਸਾਬ ਨਾਲ"));
                 storyNo.add(0);
@@ -1117,6 +1188,7 @@ public class MainActivity extends Activity {
                 rows.add(VIDEO_BUTTON); // hidden until Punjab Television's newest video is known
                 storyNo.add(0);
                 List<Headline> shownLines = new ArrayList<>();
+                byWord.clear();
                 java.util.Map<String, List<NewsItem>> mates = new java.util.HashMap<>();
                 for (Segment sg : plan) {
                     if (sg.items.isEmpty()) continue;
@@ -1131,6 +1203,7 @@ public class MainActivity extends Activity {
                         if (sg.spoken) bulletinNo.put(n.id, no);
                         Headline hl = new Headline(n, no);
                         shownLines.add(hl);
+                        indexLine(hl);
                         rows.add(hl);
                         storyNo.add(no);
                     }

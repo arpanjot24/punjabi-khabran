@@ -126,6 +126,7 @@ final class Lang {
                 "ਬਿਜ਼ਨਸ ਸਟੈਂਡਰਡ · ਵਿਚਾਰ", "Business Standard · Opinion", "ਮਿੰਟ · ਵਿਚਾਰ", "Mint · Opinion", "ਬਿਜ਼ਨਸਲਾਈਨ · ਸੰਪਾਦਕੀ", "BusinessLine · Editorial",
                 "ਇਕਨਾਮਿਕ ਟਾਈਮਜ਼", "The Economic Times", "ਦ ਹਿੰਦੂ · ਕਾਰੋਬਾਰ", "The Hindu · Business", "ਬਿਜ਼ਨਸਲਾਈਨ", "BusinessLine",
                 "ਮਿੰਟ", "Mint", "ਬਿਜ਼ਨਸ ਸਟੈਂਡਰਡ", "Business Standard");
+        p("ਖ਼ਬਰਾਂ ਅਹਿਮੀਅਤ ਮੁਤਾਬਕ ਲਗਾਈਆਂ ਜਾ ਰਹੀਆਂ ਹਨ…", "Sorting the news by importance…");
         p("ਆਵਾਜ਼ ", "Voice ", " · ਬਦਲੋ", " · change", "ਪੂਰੀ ਖ਼ਬਰ ਨਹੀਂ ਮਿਲੀ। ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।", "Couldn't get the full story. Press the button below.",
           "ਇਹ ਖ਼ਬਰ ਦਾ ਛੋਟਾ ਰੂਪ ਹੈ। ਪੂਰੀ ਖ਼ਬਰ ਲਈ ਹੇਠਾਂ ਵਾਲਾ ਬਟਨ ਦਬਾਓ।", "This is a short version. For the full story, press the button below.",
           "ਸਾਰ", "Summary", "ਸਾਰ ਦਿਖਾਓ", "Show summary", "ਇਸ ਖ਼ਬਰ ਵਿੱਚ ਸਾਰ ਲਈ ਕਾਫ਼ੀ ਲਿਖਤ ਨਹੀਂ।", "This story is too short to summarise.",
