@@ -242,6 +242,10 @@ final class Ui {
 
     /** Phones: upright. Tablets and TVs (7 inch and up): any way round, as the screen is held. */
     static void orient(android.app.Activity a) {
+        if (tv(a)) { // a TV (a 1080p TV is only 540dp "small side": never locked upright like a phone)
+            a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            return;
+        }
         boolean big = a.getResources().getConfiguration().smallestScreenWidthDp >= 600;
         a.setRequestedOrientation(big ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);

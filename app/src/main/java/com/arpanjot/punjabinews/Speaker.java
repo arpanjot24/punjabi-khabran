@@ -277,9 +277,13 @@ final class Speaker {
         if (parts.isEmpty()) { main.post(this::advance); return; }
         if (from >= parts.size()) from = 0;
         int gen = generation;
+        boolean noTune = skipTune;
+        skipTune = false;
         for (int k = from; k < parts.size(); k++) {
             String id = "b" + gen + "_" + pos + "_" + k + (k == parts.size() - 1 ? "e" : "");
-            say(parts.get(k), Tts.ADD, id);
+            String u = parts.get(k);
+            if (noTune && u.equals("⟦tune⟧")) u = "⟦pause:300⟧"; // (a short silence keeps the phrase count right)
+            say(u, Tts.ADD, id);
         }
         onChange.run();
     }
@@ -346,9 +350,12 @@ final class Speaker {
         if (!inBulletin() || !paused) return;
         paused = false;
         prepareVoice();
+        skipTune = true; // carrying on: the signature tune is not played again
         playCurrent();
         onChange.run();
     }
+
+    private boolean skipTune;
 
     /** ⏭: the next story. */
     void nextStory() {

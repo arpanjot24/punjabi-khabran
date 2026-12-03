@@ -39,6 +39,7 @@ final class Playback {
     private final AudioManager audio;
     private final AudioFocusRequest focusRequest;
     private boolean hasFocus, pausedForOthers;
+    private long pausedAt; // when another app's sound paused the bulletin
 
     private Playback(Context c) {
         ctx = c;
@@ -127,13 +128,16 @@ final class Playback {
     private void focusChanged(int change) {
         if (change == AudioManager.AUDIOFOCUS_GAIN) {
             hasFocus = true;
-            if (pausedForOthers) { pausedForOthers = false; resume(); }
+            // carry on only after a short break (a notification sound, a call under 20 seconds); after a video
+            // or music in another app it stays paused until the listener presses play
+            if (pausedForOthers && System.currentTimeMillis() - pausedAt < 20_000L) resume();
+            pausedForOthers = false;
         } else if (change == AudioManager.AUDIOFOCUS_LOSS) {
             hasFocus = false; // another app is playing now: stay paused until the listener presses play
             pausedForOthers = false;
             pause();
         } else { // a call, a navigation prompt, a notification sound: for a while only
-            if (active() && !paused()) { pause(); pausedForOthers = true; }
+            if (active() && !paused()) { pause(); pausedForOthers = true; pausedAt = System.currentTimeMillis(); }
         }
     }
 }

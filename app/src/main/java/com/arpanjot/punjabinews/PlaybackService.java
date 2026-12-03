@@ -72,6 +72,13 @@ public class PlaybackService extends Service {
         return START_NOT_STICKY;
     }
 
+    /** The app swiped away from the recent apps: the ਖ਼ਬਰਨਾਮਾ and Akashvani stop too (nothing plays on its own). */
+    @Override public void onTaskRemoved(Intent root) {
+        Playback.get(this).stop();
+        stopSelf();
+        super.onTaskRemoved(root);
+    }
+
     @Override public void onDestroy() {
         running = false;
         pb.removeListener(onChange);
