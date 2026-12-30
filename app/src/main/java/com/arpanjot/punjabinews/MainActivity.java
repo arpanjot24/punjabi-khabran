@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     private static final int[] BASE_CATS = {HEADLINES, IMPORTANT, NewsRepository.CAT_LEKH, NewsRepository.CAT_VIGYAN,
             NewsRepository.CAT_PAISA, NewsRepository.CAT_MAIN, NewsRepository.CAT_PUNJAB, NewsRepository.CAT_DESH, NewsRepository.CAT_DUNIYA,
             NewsRepository.CAT_KHED, ARCHIVE};
-    private static final String[] TAB_NAMES = tabNames();
+    static final String[] TAB_NAMES = tabNames(); // (also the TV home's section list)
     private static final int[] TAB_CATS = tabCats();
 
     /** The 🗣 ਬਹਿਸਾਂ tab sits right after ⭐ ਅਹਿਮ; the public "share" version has no TV. */
@@ -170,6 +170,19 @@ public class MainActivity extends Activity {
     static MainActivity live;
 
     /** From the TV home: "short" / "deep" ਖ਼ਬਰਨਾਮਾ, or "radio" (Akashvani). */
+    /** The TV home's section list: that tab (the archive opens its own screen). */
+    void showTab(int i) { View t = tabs.getChildAt(i); if (t != null) t.performClick(); }
+
+    /** A TV: the remote's ▶⏸ starts the ਖ਼ਬਰਨਾਮਾ when nothing plays (while it plays, the player handles the key). */
+    static boolean playKey(int key) {
+        return key == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || key == android.view.KeyEvent.KEYCODE_MEDIA_PLAY;
+    }
+
+    @Override public boolean onKeyDown(int key, android.view.KeyEvent e) {
+        if (Ui.tv(this) && playKey(key) && !playback.active()) { tvPlay("short"); return true; }
+        return super.onKeyDown(key, e);
+    }
+
     void tvPlay(String what) {
         if (what.equals("radio")) { speaker.stop(); if (!radio.isPlaying()) radio.toggle(); return; }
         Ui.prefs(this).edit().putString("bulletinMode", what.equals("deep") ? "deep" : "short").apply();
@@ -1487,6 +1500,39 @@ public class MainActivity extends Activity {
 
     private int cardLayout() { return tabletCards() && !tvGrid() ? R.layout.item_news_wide : R.layout.item_news; }
 
+    /**
+     * Phones and tablets: section and time above the headline, the picture under it (phones), and two worded
+     * buttons, ਸੁਣੋ and ਪੂਰੀ ਖ਼ਬਰ (👍 👎 are on the full story).
+     */
+    private void calmCard(View v) {
+        float d = getResources().getDisplayMetrics().density;
+        TextView h = v.findViewById(R.id.headline), m = v.findViewById(R.id.meta);
+        ViewGroup col = (ViewGroup) h.getParent();
+        col.removeView(m);
+        col.addView(m, col.indexOfChild(h));
+        m.setPadding(m.getPaddingLeft(), (int) (12 * d), m.getPaddingRight(), 0);
+        m.setTextColor(getColor(R.color.accent));
+        Ui.face(m, android.graphics.Typeface.BOLD);
+        h.setPadding(h.getPaddingLeft(), (int) (2 * d), h.getPaddingRight(), h.getPaddingBottom());
+        View box = v.findViewById(R.id.imageBox);
+        if (box.getParent() == col) { // the phone card: the picture after the headline
+            col.removeView(box);
+            LinearLayout.LayoutParams bl = (LinearLayout.LayoutParams) box.getLayoutParams();
+            bl.topMargin = (int) (10 * d);
+            col.addView(box, col.indexOfChild(h) + 1, bl);
+        }
+        v.findViewById(R.id.like).setVisibility(View.GONE);
+        v.findViewById(R.id.dislike).setVisibility(View.GONE);
+        for (int id : new int[]{R.id.play, R.id.read}) {
+            View b = v.findViewById(id);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
+            lp.width = 0;
+            lp.weight = 1;
+            b.setLayoutParams(lp);
+        }
+        ((TextView) v.findViewById(R.id.play)).setTextSize(17);
+    }
+
     /** TV: a card's picture height (dp), so a whole row of cards fits on the screen. */
     private static final int TV_PIC = 118;
 
@@ -2047,6 +2093,7 @@ public class MainActivity extends Activity {
                 v = getLayoutInflater().inflate(cardLayout(), parent, false);
                 v.findViewById(R.id.card).setClipToOutline(true); // round the picture's corners too
                 if (tvGrid()) tvCardButtons(v);
+                else calmCard(v);
             }
             TextView h = v.findViewById(R.id.headline), s = v.findViewById(R.id.summary), m = v.findViewById(R.id.meta);
             TextView badge = v.findViewById(R.id.badge);
@@ -2076,7 +2123,7 @@ public class MainActivity extends Activity {
             if (tvGrid()) badge.setTextSize(14);
 
             ViewGroup.LayoutParams lp = box.getLayoutParams();
-            int want = (int) (getResources().getDisplayMetrics().density * (tvGrid() ? TV_PIC : narrowPhone() ? 115 : scale > 1.3f ? 140 : 170));
+            int want = (int) (getResources().getDisplayMetrics().density * (tvGrid() ? TV_PIC : narrowPhone() ? 100 : scale > 1.3f ? 120 : 140));
             if ((!tabletCards() || tvGrid()) && lp.height != want) { lp.height = want; box.setLayoutParams(lp); }
             if (n.image == null) {
                 img.setImageDrawable(null);
@@ -2087,10 +2134,15 @@ public class MainActivity extends Activity {
                 ImageLoader.get(MainActivity.this).load(img, n.image, () -> img.setImageDrawable(null));
             }
             // without a picture, the source name moves to the bottom line
-            m.setText(box.getVisibility() == View.GONE ? Ui.L(n.source) + "  ·  " + meta : meta);
+            boolean read = Ui.isRead(MainActivity.this, n.id);
+            if (!tvGrid() && read) meta += "  ·  " + getString(R.string.read_mark);
+            Ui.icons(m, box.getVisibility() == View.GONE ? Ui.L(n.source) + "  ·  " + meta : meta);
+            if (!tvGrid()) { // phones and tablets: read stories fade (disliked ones more); the full story keeps 👍 👎
+                v.findViewById(R.id.card).setAlpha(Likes.vote(MainActivity.this, n.id) < 0 ? 0.45f : read ? 0.6f : 1f);
+                read = false; // (none of the green look below)
+            }
 
             // stories already opened: greyed out with a tick, but kept in the list
-            boolean read = Ui.isRead(MainActivity.this, n.id);
             // text stays fully readable; only a light tint and the green mark show it was read
             v.findViewById(R.id.card).setBackgroundResource(read ? R.drawable.card_bg_read : R.drawable.card_bg);
             h.setTextColor(getColor(R.color.text));
@@ -2105,14 +2157,14 @@ public class MainActivity extends Activity {
             TextView play = v.findViewById(R.id.play);
             play.setVisibility(speaker.isReady() ? View.VISIBLE : View.GONE);
             boolean playing = speaker.isSpeaking(n.id);
-            Ui.icons(play, playing ? "⏹" : "🔊"); // solid orange while reading, so a tap clearly "took"
+            Ui.icons(play, tvGrid() ? (playing ? "⏹" : "🔊") : playing ? Ui.L("⏹ ਰੋਕੋ") : Ui.L("🔊 ਸੁਣੋ")); // solid orange while reading, so a tap clearly "took"
             play.setBackgroundResource(playing ? R.drawable.btn_listen : R.drawable.btn_outline);
             play.setTextColor(playing ? 0xFFFFFFFF : getColor(R.color.text));
             play.setOnClickListener(x -> togglePlay(n));
 
             v.findViewById(R.id.card).setOnClickListener(x -> open(n));
             v.findViewById(R.id.read).setOnClickListener(x -> open(n));
-            thumbs(v, n, false);
+            if (tvGrid()) thumbs(v, n, false);
             return v;
         }
     }

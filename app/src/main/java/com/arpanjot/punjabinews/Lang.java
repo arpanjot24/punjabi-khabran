@@ -21,7 +21,7 @@ final class Lang {
           "🔬 ਵਿਗਿਆਨ", "🔬 Science", "ਮੁੱਖ ਖ਼ਬਰਾਂ", "Main news", "ਪੰਜਾਬ", "Punjab", "ਦੇਸ਼", "India", "ਦੁਨੀਆ", "World",
           "ਖੇਡਾਂ", "Sports", "📅 ਪੁਰਾਣੀਆਂ", "📅 Earlier", "📺 ਟੀਵੀ", "📺 TV", "ਅੱਖਰ", "Text", "ਰਫ਼ਤਾਰ", "Speed",
           "ਰਫ਼ਤਾਰ\n", "Speed\n", "ਸੈਟਿੰਗਾਂ", "Settings",
-          "ਅੱਖਰ ਤੇ ਆਵਾਜ਼", "Text and voice", "ਭਾਸ਼ਾ", "Language",
+          "ਅੱਖਰ ਤੇ ਆਵਾਜ਼", "Text and voice", "ਘਰ", "Home", "ਭਾਸ਼ਾ", "Language",
           "ਖ਼ਬਰਾਂ ਇਸ ਆਕਾਰ ਦੇ ਅੱਖਰਾਂ ਵਿੱਚ ਦਿਸਣਗੀਆਂ", "The news will look this size");
         // ---- list
         p("🎁 ਮੁਫ਼ਤ ਸਹੂਲਤਾਂ ਦੇ ਐਲਾਨ", "🎁 Freebie announcements",
@@ -95,7 +95,7 @@ final class Lang {
           "ਚੈਨਲਾਂ ਦੀ ਸੂਚੀ ਤਾਜ਼ਾ ਹੋ ਗਈ", "Channel list updated", "ਪੰਜਾਬੀ ਖ਼ਬਰਾਂ ਦੇ ਚੈਨਲ", "Punjabi news channels",
           "ਹਿੰਦੀ ਖ਼ਬਰਾਂ ਦੇ ਚੈਨਲ", "Hindi news channels", "ਗੁਰਬਾਣੀ ਕੀਰਤਨ", "Gurbani kirtan",
           "ਟੀਵੀ ਦੀ ਆਵਾਜ਼", "TV sound", "ਆਵਾਜ਼ ਚੱਲ ਰਹੀ ਹੈ · ਤਸਵੀਰ ਲਈ ਦਬਾਓ", "Sound is playing · tap for the picture",
-          "⏹ ਬੰਦ ਕਰੋ", "⏹ Stop", "ਇਹ ਚੈਨਲ ਹੁਣ ਨਹੀਂ ਚੱਲ ਰਿਹਾ।\nਪਿੱਛੇ ਜਾ ਕੇ ਕੋਈ ਹੋਰ ਚੈਨਲ ਚੁਣੋ।", "This channel isn't working right now.\nGo back and choose another one.",
+          "⏹ ਬੰਦ ਕਰੋ", "⏹ Stop", "🔊 ਸੁਣੋ", "🔊 Listen", "⏹ ਰੋਕੋ", "⏹ Stop", "ਇਹ ਚੈਨਲ ਹੁਣ ਨਹੀਂ ਚੱਲ ਰਿਹਾ।\nਪਿੱਛੇ ਜਾ ਕੇ ਕੋਈ ਹੋਰ ਚੈਨਲ ਚੁਣੋ।", "This channel isn't working right now.\nGo back and choose another one.",
           "ਛੋਟੀ ਖਿੜਕੀ ਬੰਦ ਹੈ", "The small window is switched off",
           "ਖ਼ਬਰਾਂ ਪੜ੍ਹਦਿਆਂ ਵੀਡੀਓ ਕੋਨੇ ਵਿੱਚ ਛੋਟੀ ਖਿੜਕੀ ਵਿੱਚ ਚੱਲਦੀ ਰਹੇ, ਇਸ ਲਈ ਫ਼ੋਨ ਦੀ ਸੈਟਿੰਗ ਵਿੱਚ ਇਹ ਚਾਲੂ ਕਰੋ:\n\n", "To keep the video playing in a small corner window while you read, switch this on in the phone's settings:\n\n",
           "ਸੈਟਿੰਗ ਖੋਲ੍ਹੋ → \"Picture-in-picture\" (ਜਾਂ \"ਹੋਰ ਇਜਾਜ਼ਤਾਂ\" ਵਿੱਚ) → ਚਾਲੂ।", "Open settings → \"Picture-in-picture\" (or under \"Other permissions\") → on.",

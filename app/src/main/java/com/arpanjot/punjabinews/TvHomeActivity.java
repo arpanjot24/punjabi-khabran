@@ -21,7 +21,7 @@ import java.util.List;
  * then all live channels as a grid; then the debates of the last two days as a grid with their pictures.
  */
 public class TvHomeActivity extends Activity {
-    private LinearLayout box;
+    private LinearLayout box, rail;
     private ScrollView scroll;
     private float d;
     private int gridW; // the width the grids fill
@@ -34,15 +34,75 @@ public class TvHomeActivity extends Activity {
         super.onCreate(b);
         d = getResources().getDisplayMetrics().density;
         scroll = new ScrollView(this);
-        scroll.setBackgroundColor(getColor(R.color.bg));
         scroll.setFillViewport(true);
         box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int side = (int) (28 * d);
-        box.setPadding(side, (int) (18 * d), side, (int) (32 * d));
+        // safe edges: some TVs cut off the screen's border, so nothing important sits near it
+        box.setPadding((int) (20 * d), (int) (27 * d), (int) (48 * d), (int) (32 * d));
         scroll.addView(box);
-        setContentView(scroll);
-        gridW = getResources().getDisplayMetrics().widthPixels - 2 * side;
+        // on the left, the list of sections (the remote's ← reaches it, Back jumps to it)
+        ScrollView railScroll = new ScrollView(this);
+        railScroll.setBackgroundColor(getColor(R.color.bar));
+        rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setPadding((int) (32 * d), (int) (27 * d), (int) (14 * d), (int) (27 * d));
+        railScroll.addView(rail);
+        int railW = (int) (230 * d);
+        LinearLayout root = new LinearLayout(this);
+        root.setBackgroundColor(getColor(R.color.bg));
+        root.addView(railScroll, new LinearLayout.LayoutParams(railW, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(scroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        setContentView(root);
+        gridW = getResources().getDisplayMetrics().widthPixels - railW - (int) (68 * d);
+        buildRail();
+    }
+
+    private void buildRail() {
+        railItem("home", Ui.L("ਘਰ"), true, v -> scroll.smoothScrollTo(0, 0));
+        for (int i = 0; i < MainActivity.TAB_NAMES.length; i++) {
+            int t = i;
+            railItem("tab" + i, MainActivity.TAB_NAMES[i], false, v -> openTab(t));
+        }
+        if (!BuildConfig.SAFE) railItem("livetv", Ui.L("📺 ਲਾਈਵ ਟੀਵੀ"), false, v -> startActivity(new Intent(this, TvActivity.class)));
+        railItem("settings", Ui.L("ਸੈਟਿੰਗਾਂ"), false, v -> SettingsDialog.show(this));
+    }
+
+    private void railItem(String tag, String text, boolean on, View.OnClickListener click) {
+        TextView t = new TextView(this);
+        Ui.icons(t, text);
+        t.setTextSize(18);
+        t.setTextColor(on ? 0xFFFFFFFF : getColor(R.color.text));
+        Ui.face(t, Typeface.BOLD);
+        t.setBackgroundResource(on ? R.drawable.rail_on : R.drawable.rail_item);
+        t.setPadding((int) (16 * d), (int) (7 * d), (int) (12 * d), (int) (9 * d));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = (int) (4 * d);
+        t.setTag(tag);
+        t.setFocusable(true);
+        t.setClickable(true);
+        t.setOnClickListener(click);
+        rail.addView(t, lp);
+    }
+
+    /** A section from the list: the news screen on that tab. */
+    private void openTab(int i) {
+        MainActivity m = MainActivity.live;
+        finish();
+        if (m != null && !m.isFinishing()) m.showTab(i);
+    }
+
+    /** Back: first to the section list (from there, Back leaves as before). */
+    @Override public void onBackPressed() {
+        View f = getCurrentFocus();
+        View home = rail.findViewWithTag("home");
+        if (f != null && f.getParent() != rail && home != null) { home.requestFocus(); return; }
+        super.onBackPressed();
+    }
+
+    /** The remote's ▶⏸: the ਖ਼ਬਰਨਾਮਾ when nothing plays (while it plays, the player handles the key). */
+    @Override public boolean onKeyDown(int key, android.view.KeyEvent e) {
+        if (MainActivity.playKey(key) && !Playback.get(this).active()) { play("short"); return true; }
+        return super.onKeyDown(key, e);
     }
 
     @Override protected void onResume() {
@@ -78,13 +138,7 @@ public class TvHomeActivity extends Activity {
         top.setTextSize(24);
         top.setTextColor(getColor(R.color.text));
         Ui.face(top, Typeface.BOLD);
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBaselineAligned(false);
-        bar.addView(top, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        bar.addView(barButton("read", Ui.L("📰  ਖ਼ਬਰਾਂ ਪੜ੍ਹੋ"), v -> finish()));
-        bar.addView(barButton("settings", "⚙", v -> SettingsDialog.show(this)));
-        box.addView(bar);
+        box.addView(top); // (the news and settings are in the list on the left)
 
         // ---- the big buttons: listen, and the debates on air right now
         List<View> big = new ArrayList<>();
@@ -96,14 +150,14 @@ public class TvHomeActivity extends Activity {
         for (Debates.Show s : Debates.onAir()) {
             big.add(tile("air" + s.show, "🔴  " + s.channel, s.show + Ui.L(" · ਹੁਣ ਲਾਈਵ"), false, v -> liveShow(s)));
         }
-        grid(null, big, Math.min(5, Math.max(4, big.size())), (int) (130 * d));
+        grid(null, big, 4, (int) (130 * d));
 
         // ---- live channels
         List<View> tv = new ArrayList<>();
         for (TvChannels.Ch ch : TvChannels.current(this)) {
             tv.add(tile("tv" + ch.url, "▶  " + ch.shown(), ch.hasPunjabi() ? ch.name : "", false, v -> playChannel(ch)));
         }
-        grid(Ui.L("📺 ਲਾਈਵ ਚੈਨਲ"), tv, 5, (int) (110 * d));
+        grid(Ui.L("📺 ਲਾਈਵ ਚੈਨਲ"), tv, 4, (int) (110 * d));
 
         // ---- debates: the last two days, newest day first, the most watched first
         List<Debates.Ep> eps = new ArrayList<>();
@@ -136,7 +190,8 @@ public class TvHomeActivity extends Activity {
         }
 
         View again = keep == null ? null : box.findViewWithTag(keep);
-        if (again != null) again.requestFocus();
+        if (had != null && had.getParent() == rail) { } // (the remote stays on the section list)
+        else if (again != null) again.requestFocus();
         else { // a fresh start: the top, on ▶ ਖ਼ਬਰਨਾਮਾ (or what is playing)
             View f = box.findViewWithTag(pb.active() ? "now" : "short");
             if (f != null) f.requestFocus();
@@ -184,23 +239,6 @@ public class TvHomeActivity extends Activity {
         }
     }
 
-    /** A button of the top bar (📰 read, ⚙ settings). */
-    private TextView barButton(String tag, String text, View.OnClickListener click) {
-        TextView b = new TextView(this);
-        Ui.icons(b, text);
-        b.setTextSize(19);
-        b.setTextColor(getColor(R.color.text));
-        Ui.face(b, Typeface.BOLD);
-        b.setGravity(Gravity.CENTER);
-        b.setBackgroundResource(R.drawable.tile_bg);
-        b.setPadding((int) (20 * d), (int) (10 * d), (int) (20 * d), (int) (10 * d));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins((int) (12 * d), 0, (int) (6 * d), 0);
-        b.setLayoutParams(lp);
-        focusable(b, tag, click);
-        return b;
-    }
-
     private TextView tile(String tag, String title, String sub, boolean first, View.OnClickListener click) {
         TextView t = new TextView(this);
         android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder(title);
@@ -220,7 +258,7 @@ public class TvHomeActivity extends Activity {
         t.setBackgroundResource(R.drawable.tile_bg);
         t.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (10 * d));
         focusable(t, tag, click);
-        if (first) t.post(t::requestFocus);
+        if (first) t.post(() -> { View f = getCurrentFocus(); if (f == null || f.getParent() != rail) t.requestFocus(); });
         return t;
     }
 
