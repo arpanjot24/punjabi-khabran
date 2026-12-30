@@ -32,6 +32,16 @@ final class SettingsDialog {
         box.addView(choice(a, (Ui.en ? "  " : "✓ ") + "ਪੰਜਾਬੀ", "ਸਾਰੀ ਐਪ ਅਤੇ ਖ਼ਬਰਾਂ ਪੰਜਾਬੀ ਵਿੱਚ", !Ui.en, v -> { dlg[0].dismiss(); Ui.setLang(a, false); }));
         box.addView(choice(a, (Ui.en ? "✓ " : "  ") + "English", "The whole app and the news in English", Ui.en, v -> { dlg[0].dismiss(); Ui.setLang(a, true); }));
 
+        // the look: colours, corners and letters (a change restarts the app)
+        box.addView(heading(a, Ui.L("ਦਿੱਖ")));
+        String[] lookSubs = {"ਨਿੱਘਾ ਤੇ ਸ਼ਾਂਤ ਕੇਸਰੀ (ਹੁਣ ਵਾਲਾ)", "ਛਪੇ ਅਖ਼ਬਾਰ ਵਰਗਾ: ਚਿੱਟਾ ਕਾਗ਼ਜ਼, ਕਾਲੇ ਅੱਖਰ",
+                "ਪੰਜਾਬ ਦੇ ਰੰਗ: ਗੂੜ੍ਹਾ ਲਾਲ ਤੇ ਸੁਨਹਿਰੀ", "ਹਮੇਸ਼ਾ ਹਨੇਰਾ, ਸੁਣਨ ਲਈ ਬਣਿਆ", "ਸਭ ਤੋਂ ਵੱਡੇ ਤੇ ਸਾਫ਼ ਅੱਖਰ"};
+        for (int k = 0; k < Ui.LOOKS.length; k++) {
+            final int look = k;
+            box.addView(choice(a, (Ui.look == k ? "✓ " : "  ") + Ui.L(Ui.LOOK_NAMES[k]), Ui.L(lookSubs[k]), Ui.look == k,
+                    v -> { dlg[0].dismiss(); Ui.setLook(a, look); }));
+        }
+
         // default voices: one for Punjabi text, one for English text (tap: the next voice, with a short sample)
         box.addView(heading(a, "ਆਵਾਜ਼ · Voice"));
         box.addView(choice(a, "ਪੰਜਾਬੀ ਆਵਾਜ਼ · Punjabi voice  " + (VoicePicker.choice(a, false) + 1),

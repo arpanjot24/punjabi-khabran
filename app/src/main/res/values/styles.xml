@@ -1,14 +1,194 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">@color/bar</item>
+    <!-- the looks' common part; each look below adds its colours, corners and letters -->
+    <style name="Look.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">?attr/c_bg</item>
+        <item name="android:statusBarColor">?attr/c_bar</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">@color/bar</item>
-        <item name="android:colorAccent">@color/accent</item>
-        <item name="android:colorPrimary">@color/accent</item>
+        <item name="android:navigationBarColor">?attr/c_bar</item>
+        <item name="android:colorAccent">?attr/c_accent</item>
+        <item name="android:colorPrimary">?attr/c_accent</item>
+    </style>
+    <style name="Look.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">?attr/c_bg</item>
+        <item name="android:statusBarColor">?attr/c_bar</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">?attr/c_bar</item>
+        <item name="android:colorAccent">?attr/c_accent</item>
+        <item name="android:colorPrimary">?attr/c_accent</item>
+    </style>
+
+    <!-- 1 ਕੇਸਰੀ (saffron): the app's own look, light by day; the night version is in values-night -->
+    <style name="AppTheme" parent="Look.Light">
+        <item name="c_bg">#FFF2F1EF</item>
+        <item name="c_bar">#FFFFFFFF</item>
+        <item name="c_text">#FF000000</item>
+        <item name="c_text2">#FF2B2B2B</item>
+        <item name="c_meta">#FF555555</item>
+        <item name="c_accent">#FFB33A00</item>
+        <item name="c_line">#FFD9D6D2</item>
+        <item name="c_card">#FFFFFFFF</item>
+        <item name="c_card_stroke">#FFE0DDD9</item>
+        <item name="c_card_read">#FFF6FAF6</item>
+        <item name="c_card_read_stroke">#FFB9DDBB</item>
+        <item name="c_pill_read">#FFE3F2E4</item>
+        <item name="c_outline">#FF333333</item>
+        <item name="c_tab_stroke">#FF8A8A8A</item>
+        <item name="c_ripple">#33000000</item>
+        <item name="c_placeholder">#FFE4E4E4</item>
+        <item name="c_green">#FF2E7D32</item>
+        <item name="c_now_playing">#FFFFE9D6</item>
+        <item name="c_pull_bg">#FFFFF3E8</item>
+        <item name="c_pull_text">#FF333333</item>
+        <item name="c_listen">#FF1E1A17</item>
+        <item name="c_on_accent">#FFFFFFFF</item>
+        <item name="c_listen_ink">#FFFFFFFF</item>
+        <item name="c_play">#FFE0692F</item>
+        <item name="c_play_ink">#FFFFFFFF</item>
+        <item name="c_kick">#FFB33A00</item>
+        <item name="r_card">16dp</item>
+        <item name="r_btn">12dp</item>
+        <item name="r_pill">24dp</item>
         <item name="android:fontFamily">@font/mukta</item>
     </style>
+
+    <!-- 2 ਅਖ਼ਬਾਰ (newspaper): white paper, black serif letters, sharp corners -->
+    <style name="Look.Akhbar" parent="Look.Light">
+        <item name="c_bg">#FFFFFFFF</item>
+        <item name="c_bar">#FFFFFFFF</item>
+        <item name="c_text">#FF111111</item>
+        <item name="c_text2">#FF2A2A2A</item>
+        <item name="c_meta">#FF555555</item>
+        <item name="c_accent">#FF111111</item>
+        <item name="c_line">#FF111111</item>
+        <item name="c_card">#FFFFFFFF</item>
+        <item name="c_card_stroke">#FF9A9A9A</item>
+        <item name="c_card_read">#FFF6F6F6</item>
+        <item name="c_card_read_stroke">#FFBDBDBD</item>
+        <item name="c_pill_read">#FFEDEDED</item>
+        <item name="c_outline">#FF111111</item>
+        <item name="c_tab_stroke">#FF111111</item>
+        <item name="c_ripple">#22000000</item>
+        <item name="c_placeholder">#FFE6E6E6</item>
+        <item name="c_green">#FF1B5E20</item>
+        <item name="c_now_playing">#FFF5E6E8</item>
+        <item name="c_pull_bg">#FFF5F5F5</item>
+        <item name="c_pull_text">#FF222222</item>
+        <item name="c_listen">#FF111111</item>
+        <item name="c_on_accent">#FFFFFFFF</item>
+        <item name="c_listen_ink">#FFFFFFFF</item>
+        <item name="c_play">#FFA8001C</item>
+        <item name="c_play_ink">#FFFFFFFF</item>
+        <item name="c_kick">#FFA8001C</item>
+        <item name="r_card">2dp</item>
+        <item name="r_btn">2dp</item>
+        <item name="r_pill">2dp</item>
+        <item name="android:fontFamily">@font/noto_serif_gurmukhi</item>
+    </style>
+
+    <!-- 3 ਫੁਲਕਾਰੀ (phulkari): maroon and gold, rounded letters, a quiet diamond pattern behind the news -->
+    <style name="Look.Phulkari" parent="Look.Light">
+        <item name="c_bg">#FFFBF3E4</item>
+        <item name="c_bar">#FFFFF4DC</item>
+        <item name="c_text">#FF2A0D0D</item>
+        <item name="c_text2">#FF4A2620</item>
+        <item name="c_meta">#FF7A5A4A</item>
+        <item name="c_accent">#FF6B0F1A</item>
+        <item name="c_line">#FFC9935A</item>
+        <item name="c_card">#FFFFFAF0</item>
+        <item name="c_card_stroke">#FFE8C88F</item>
+        <item name="c_card_read">#FFF8EEDD</item>
+        <item name="c_card_read_stroke">#FFE0C9A0</item>
+        <item name="c_pill_read">#FFF3E2C4</item>
+        <item name="c_outline">#FF6B0F1A</item>
+        <item name="c_tab_stroke">#FFC9935A</item>
+        <item name="c_ripple">#226B0F1A</item>
+        <item name="c_placeholder">#FFEEDFC8</item>
+        <item name="c_green">#FF2E7D32</item>
+        <item name="c_now_playing">#FFFBE3B0</item>
+        <item name="c_pull_bg">#FFFFF0D0</item>
+        <item name="c_pull_text">#FF2A0D0D</item>
+        <item name="c_listen">#FF6B0F1A</item>
+        <item name="c_on_accent">#FFFFF4D6</item>
+        <item name="c_listen_ink">#FFFFF4D6</item>
+        <item name="c_play">#FFF2B705</item>
+        <item name="c_play_ink">#FF6B0F1A</item>
+        <item name="c_kick">#FF8C1C13</item>
+        <item name="r_card">18dp</item>
+        <item name="r_btn">14dp</item>
+        <item name="r_pill">22dp</item>
+        <item name="android:fontFamily">@font/baloo_paaji</item>
+        <item name="android:windowBackground">@drawable/bg_phulkari</item>
+    </style>
+
+    <!-- 4 ਰੇਡੀਓ ਰਾਤ (night radio): always dark, the ਖ਼ਬਰਨਾਮਾ glows -->
+    <style name="Look.Radio" parent="Look.Dark">
+        <item name="c_bg">#FF14110F</item>
+        <item name="c_bar">#FF14110F</item>
+        <item name="c_text">#FFF1E9DF</item>
+        <item name="c_text2">#FFD8CEC2</item>
+        <item name="c_meta">#FFA8998A</item>
+        <item name="c_accent">#FFFF8A3D</item>
+        <item name="c_line">#FF3A322C</item>
+        <item name="c_card">#FF201B18</item>
+        <item name="c_card_stroke">#FF2E2723</item>
+        <item name="c_card_read">#FF1A1714</item>
+        <item name="c_card_read_stroke">#FF2A2420</item>
+        <item name="c_pill_read">#FF2A2420</item>
+        <item name="c_outline">#FFA8998A</item>
+        <item name="c_tab_stroke">#FF4A3F36</item>
+        <item name="c_ripple">#33FFFFFF</item>
+        <item name="c_placeholder">#FF2A2420</item>
+        <item name="c_green">#FF7CC47F</item>
+        <item name="c_now_playing">#FF3A2414</item>
+        <item name="c_pull_bg">#FF231A13</item>
+        <item name="c_pull_text">#FFF1E9DF</item>
+        <item name="c_listen">#FFE2702C</item>
+        <item name="c_on_accent">#FF1A0F08</item>
+        <item name="c_listen_ink">#FF1A0F08</item>
+        <item name="c_play">#FF1A0F08</item>
+        <item name="c_play_ink">#FFFF8A3D</item>
+        <item name="c_kick">#FFFF8A3D</item>
+        <item name="r_card">20dp</item>
+        <item name="r_btn">14dp</item>
+        <item name="r_pill">24dp</item>
+        <item name="android:fontFamily">@font/anek_gurmukhi</item>
+    </style>
+
+    <!-- 5 ਵੱਡਾ ਤੇ ਸਾਫ਼ (extra large): black on white, yellow on black buttons; letters 25% bigger (Ui.scale) -->
+    <style name="Look.Vadda" parent="Look.Light">
+        <item name="c_bg">#FFFFFFFF</item>
+        <item name="c_bar">#FFFFFFFF</item>
+        <item name="c_text">#FF000000</item>
+        <item name="c_text2">#FF111111</item>
+        <item name="c_meta">#FF333333</item>
+        <item name="c_accent">#FF000000</item>
+        <item name="c_line">#FF000000</item>
+        <item name="c_card">#FFFFFFFF</item>
+        <item name="c_card_stroke">#FF000000</item>
+        <item name="c_card_read">#FFF2F2F2</item>
+        <item name="c_card_read_stroke">#FF666666</item>
+        <item name="c_pill_read">#FFEEEEEE</item>
+        <item name="c_outline">#FF000000</item>
+        <item name="c_tab_stroke">#FF000000</item>
+        <item name="c_ripple">#33000000</item>
+        <item name="c_placeholder">#FFDDDDDD</item>
+        <item name="c_green">#FF1B5E20</item>
+        <item name="c_now_playing">#FFFFF3B0</item>
+        <item name="c_pull_bg">#FFFFF8D0</item>
+        <item name="c_pull_text">#FF000000</item>
+        <item name="c_listen">#FFFFD400</item>
+        <item name="c_on_accent">#FFFFD400</item>
+        <item name="c_listen_ink">#FF000000</item>
+        <item name="c_play">#FF000000</item>
+        <item name="c_play_ink">#FFFFD400</item>
+        <item name="c_kick">#FF000000</item>
+        <item name="r_card">14dp</item>
+        <item name="r_btn">10dp</item>
+        <item name="r_pill">12dp</item>
+        <item name="android:fontFamily">@font/mukta</item>
+    </style>
+
 
     <style name="FontBtn">
         <item name="android:layout_width">56dp</item>

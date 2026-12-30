@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- what each look (⚙ → Look) sets: the colours, then the corner sizes -->
+    <attr name="c_bg" format="color" />
+    <attr name="c_bar" format="color" />
+    <attr name="c_text" format="color" />
+    <attr name="c_text2" format="color" />
+    <attr name="c_meta" format="color" />
+    <attr name="c_accent" format="color" />
+    <attr name="c_line" format="color" />
+    <attr name="c_card" format="color" />
+    <attr name="c_card_stroke" format="color" />
+    <attr name="c_card_read" format="color" />
+    <attr name="c_card_read_stroke" format="color" />
+    <attr name="c_pill_read" format="color" />
+    <attr name="c_outline" format="color" />
+    <attr name="c_tab_stroke" format="color" />
+    <attr name="c_ripple" format="color" />
+    <attr name="c_placeholder" format="color" />
+    <attr name="c_green" format="color" />
+    <attr name="c_now_playing" format="color" />
+    <attr name="c_pull_bg" format="color" />
+    <attr name="c_pull_text" format="color" />
+    <attr name="c_listen" format="color" />
+    <attr name="c_on_accent" format="color" />
+    <attr name="c_listen_ink" format="color" />
+    <attr name="c_play" format="color" />
+    <attr name="c_play_ink" format="color" />
+    <attr name="c_kick" format="color" />
+    <attr name="r_card" format="dimension" />
+    <attr name="r_btn" format="dimension" />
+    <attr name="r_pill" format="dimension" />
+</resources>

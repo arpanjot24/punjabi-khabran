@@ -57,6 +57,7 @@ public class ArticleActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
+        Ui.applyLook(this);
         super.onCreate(b);
         Ui.orient(this);
         item = MainActivity.opened;
@@ -359,7 +360,7 @@ public class ArticleActivity extends Activity {
         TextView open = findViewById(R.id.open);
         open.setText(Ui.L("ਪੂਰੀ ਖ਼ਬਰ ਪੜ੍ਹੋ — ") + paper + "  ›");
         open.setBackgroundResource(R.drawable.btn_listen);
-        open.setTextColor(0xFFFFFFFF);
+        open.setTextColor(getColor(R.color.on_accent));
         Ui.face(open, android.graphics.Typeface.BOLD);
         android.view.ViewGroup.LayoutParams lp = open.getLayoutParams();
         lp.height = (int) (60 * getResources().getDisplayMetrics().density);

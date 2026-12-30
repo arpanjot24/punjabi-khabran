@@ -224,6 +224,7 @@ public class MainActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
+        Ui.applyLook(this);
         super.onCreate(b);
         Ui.orient(this);
         if (BuildConfig.DEBUG && getIntent().hasExtra("forceTv")) // testing: "--ez forceTv true/false"
@@ -489,8 +490,8 @@ public class MainActivity extends Activity {
         for (TextView t : new TextView[]{up, down}) t.setTextSize(size);
         Ui.icons(up, "👍");
         Ui.icons(down, "👎");
-        up.setTextColor(vote > 0 ? 0xFFFFFFFF : getColor(small ? R.color.meta : R.color.text));
-        down.setTextColor(vote < 0 ? 0xFFFFFFFF : getColor(small ? R.color.meta : R.color.text));
+        up.setTextColor(vote > 0 ? getColor(R.color.on_accent) : getColor(small ? R.color.meta : R.color.text));
+        down.setTextColor(vote < 0 ? getColor(R.color.on_accent) : getColor(small ? R.color.meta : R.color.text));
         up.setBackgroundResource(vote > 0 ? R.drawable.btn_listen : small ? 0 : R.drawable.btn_outline);
         down.setBackgroundResource(vote < 0 ? R.drawable.btn_listen : small ? 0 : R.drawable.btn_outline);
         View fade = small ? v : v.findViewById(R.id.card);
@@ -610,10 +611,11 @@ public class MainActivity extends Activity {
             t.append("\n").append(String.valueOf(bulletinNo.size())).append(bulletinNo.size() == 1 ? Ui.L(" ਖ਼ਬਰ") : Ui.L(" ਖ਼ਬਰਾਂ"))
                     .append(Ui.L("  ·  ਲਗਭਗ ")).append(String.valueOf(minutes(bulletinMs))).append(Ui.L(" ਮਿੰਟ"));
             t.setSpan(new RelativeSizeSpan(0.8f), from, t.length(), 0);
-            t.setSpan(new ForegroundColorSpan(0xFFE8D8CC), from, t.length(), 0);
+            int ink = getColor(R.color.listen_ink);
+            t.setSpan(new ForegroundColorSpan((ink & 0x00FFFFFF) | 0xCC000000), from, t.length(), 0); // the second line softer
             b.setText(t);
             b.setBackgroundResource(R.drawable.listen_card);
-            b.setTextColor(0xFFFFFFFF);
+            b.setTextColor(ink);
         } else if (nothingNew) {
             // everything today has been heard or read: say so instead of repeating it
             Ui.icons(b, Ui.L("✓  ਅੱਜ ਦੀਆਂ ਸਾਰੀਆਂ ਖ਼ਬਰਾਂ ਸੁਣ ਲਈਆਂ\nਨਵੀਆਂ ਖ਼ਬਰਾਂ ਆਉਣ ਤੇ ਖ਼ਬਰਨਾਮਾ ਫਿਰ ਬਣੇਗਾ"));
@@ -623,7 +625,7 @@ public class MainActivity extends Activity {
             String where = no != null ? Ui.L("  ·  ਖ਼ਬਰ ") + no + " / " + playingNo.size() : "";
             Ui.icons(b, (speaker.isPaused() ? Ui.L("⏸  ਰੁਕਿਆ ਹੋਇਆ") : Ui.L("⏹  ਖ਼ਬਰਨਾਮਾ ਬੰਦ ਕਰੋ")) + where);
             b.setBackgroundResource(speaker.isPaused() ? R.drawable.btn_outline : R.drawable.btn_listen);
-            b.setTextColor(speaker.isPaused() ? getColor(R.color.text) : 0xFFFFFFFF);
+            b.setTextColor(speaker.isPaused() ? getColor(R.color.text) : getColor(R.color.on_accent));
         }
         b.setTextSize((nothingNew ? 14 : 16) * Math.min(scale, 1.15f));
         // while paused, the big button stops; ▶ in the row carries on
@@ -1119,7 +1121,7 @@ public class MainActivity extends Activity {
             t.setPadding((int) ((big ? 18 : 13) * d), 0, (int) ((big ? 18 : 13) * d), 0);
             boolean on = i == tab;
             t.setBackgroundResource(on ? (rail ? R.drawable.rail_on : R.drawable.tab_on) : rail ? R.drawable.rail_item : R.drawable.tab_off);
-            t.setTextColor(on ? 0xFFFFFFFF : getColor(R.color.text));
+            t.setTextColor(on ? getColor(R.color.on_accent) : getColor(R.color.text));
             Ui.face(t, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) ((tvGrid() ? 42 : big ? 48 : 40) * d));
             lp.setMarginEnd((int) ((big ? 8 : 6) * d));
@@ -1416,7 +1418,7 @@ public class MainActivity extends Activity {
         else Ui.icons(b, Ui.L("📻  ਆਕਾਸ਼ਵਾਣੀ ਜਲੰਧਰ ਦੀਆਂ ਖ਼ਬਰਾਂ ਸੁਣੋ\n") + label + (radio.heard() ? Ui.L("  ·  ✓ ਸੁਣ ਲਈਆਂ") : ""));
         boolean solid = on && !radio.isPaused();
         b.setBackgroundResource(solid ? R.drawable.btn_listen : R.drawable.btn_outline);
-        b.setTextColor(solid ? 0xFFFFFFFF : getColor(R.color.text));
+        b.setTextColor(solid ? getColor(R.color.on_accent) : getColor(R.color.text));
         b.setTextSize(15 * Math.min(scale, 1.15f));
         b.setOnClickListener(x -> { speaker.stop(); radio.toggle(); });
         controls(v, null, null); // its controls are in the mini-player at the bottom
@@ -2098,7 +2100,7 @@ public class MainActivity extends Activity {
             boolean playing = speaker.isSpeaking(n.id);
             Ui.icons(play, tvGrid() ? (playing ? "⏹" : "🔊") : playing ? Ui.L("⏹ ਰੋਕੋ") : Ui.L("🔊 ਸੁਣੋ")); // solid orange while reading, so a tap clearly "took"
             play.setBackgroundResource(playing ? R.drawable.btn_listen : R.drawable.btn_outline);
-            play.setTextColor(playing ? 0xFFFFFFFF : getColor(R.color.text));
+            play.setTextColor(playing ? getColor(R.color.on_accent) : getColor(R.color.text));
             play.setOnClickListener(x -> togglePlay(n));
 
             v.findViewById(R.id.card).setOnClickListener(x -> open(n));

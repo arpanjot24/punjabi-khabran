@@ -2,5 +2,5 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/card_read" />
     <stroke android:width="2dp" android:color="@color/card_read_stroke" />
-    <corners android:radius="16dp" />
+    <corners android:radius="?attr/r_card" />
 </shape>

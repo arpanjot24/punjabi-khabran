@@ -36,6 +36,6 @@ gradle assembleFamilyDebug
 
 Flavors: `family` (full reader) and `share` (summaries only; full stories open on each paper's website).
 
-Typeface: [Mukta Mahee](https://fonts.google.com/specimen/Mukta+Mahee) (SIL Open Font License). Icons follow Material Design icons (Apache 2.0).
+Typefaces: [Mukta Mahee](https://fonts.google.com/specimen/Mukta+Mahee), and for the other looks (⚙ → Look) [Noto Serif Gurmukhi](https://fonts.google.com/noto/specimen/Noto+Serif+Gurmukhi), [Baloo Paaji 2](https://fonts.google.com/specimen/Baloo+Paaji+2) and [Anek Gurmukhi](https://fonts.google.com/specimen/Anek+Gurmukhi), all under the SIL Open Font License. Icons follow Material Design icons (Apache 2.0).
 
 Developed by Arpanjot.

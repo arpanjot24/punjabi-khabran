@@ -23,7 +23,38 @@ final class Ui {
     static volatile boolean en;
 
     /** Read once when the app starts (App); a change restarts the app. */
-    static void initLang(Context c) { en = "en".equals(prefs(c).getString("lang", "pa")); }
+    static void initLang(Context c) {
+        en = "en".equals(prefs(c).getString("lang", "pa"));
+        look = Math.max(0, Math.min(LOOKS.length - 1, prefs(c).getInt("look", 0)));
+    }
+
+    // ---------------------------------------------------------------- the look (⚙ → ਦਿੱਖ): colours, corners and letters
+
+    /** 0 ਕੇਸਰੀ, 1 ਅਖ਼ਬਾਰ, 2 ਫੁਲਕਾਰੀ, 3 ਰੇਡੀਓ ਰਾਤ, 4 ਵੱਡਾ ਤੇ ਸਾਫ਼. */
+    static volatile int look;
+    static final int[] LOOKS = {R.style.AppTheme, R.style.Look_Akhbar, R.style.Look_Phulkari, R.style.Look_Radio, R.style.Look_Vadda};
+    static final String[] LOOK_NAMES = {"ਕੇਸਰੀ", "ਅਖ਼ਬਾਰ", "ਫੁਲਕਾਰੀ", "ਰੇਡੀਓ ਰਾਤ", "ਵੱਡਾ ਤੇ ਸਾਫ਼"};
+    private static final int[][] LOOK_FONTS = {
+            {R.font.mukta_mahee_regular, R.font.mukta_mahee_bold},
+            {R.font.noto_serif_gurmukhi_regular, R.font.noto_serif_gurmukhi_bold},
+            {R.font.baloo_paaji_regular, R.font.baloo_paaji_bold},
+            {R.font.anek_gurmukhi_regular, R.font.anek_gurmukhi_bold},
+            {R.font.mukta_mahee_regular, R.font.mukta_mahee_bold}};
+
+    /** Every screen calls this before super.onCreate. */
+    static void applyLook(android.app.Activity a) { a.setTheme(LOOKS[look]); }
+
+    /** Saves the look and starts the app again in it (like a language change). */
+    static void setLook(android.app.Activity a, int k) {
+        if (k == look) return;
+        prefs(a).edit().putInt("look", k).commit();
+        android.content.Intent i = a.getPackageManager().getLaunchIntentForPackage(a.getPackageName());
+        if (i != null) {
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            a.startActivity(i);
+        }
+        Runtime.getRuntime().exit(0);
+    }
 
     static boolean langChosen(Context c) { return prefs(c).contains("lang"); }
 
@@ -85,7 +116,9 @@ final class Ui {
         return Math.max(0, Math.min(SCALES.length - 1, i));
     }
 
-    static float scale(Context c) { return SCALES[scaleIndex(c)] * (tv(c) ? 1.12f : 1f); } // a TV is read from further away
+    static float scale(Context c) { // a TV is read from further away; the ਵੱਡਾ ਤੇ ਸਾਫ਼ look is a quarter bigger
+        return SCALES[scaleIndex(c)] * (tv(c) ? 1.12f : 1f) * (look == 4 ? 1.25f : 1f);
+    }
 
     /** Changes the font size one step. Returns false when already at the end. */
     static boolean stepScale(Context c, int delta) {
@@ -105,7 +138,7 @@ final class Ui {
         android.widget.TextView t = new android.widget.TextView(a);
         icons(t, text);
         t.setTextSize(18);
-        t.setTextColor(on ? 0xFFFFFFFF : a.getColor(R.color.text));
+        t.setTextColor(on ? a.getColor(R.color.on_accent) : a.getColor(R.color.text));
         face(t, android.graphics.Typeface.BOLD);
         t.setBackgroundResource(on ? R.drawable.rail_on : R.drawable.rail_item);
         t.setPadding((int) (16 * d), (int) (7 * d), (int) (12 * d), (int) (9 * d));
@@ -176,7 +209,7 @@ final class Ui {
             b.setGravity(android.view.Gravity.CENTER);
             boolean on = english == Ui.en;
             b.setBackgroundResource(on ? R.drawable.tab_on : R.drawable.btn_outline);
-            if (on) b.setTextColor(0xFFFFFFFF);
+            if (on) b.setTextColor(a.getColor(R.color.on_accent));
             b.setOnClickListener(v -> {
                 if (english == Ui.en) return;
                 android.widget.Toast.makeText(a, english ? "Switching to English…" : "ਪੰਜਾਬੀ…", android.widget.Toast.LENGTH_SHORT).show();
@@ -235,12 +268,12 @@ final class Ui {
 
     private static android.graphics.Typeface regular, bold;
 
-    /** The app's typeface (Mukta Mahee) in normal or bold — use instead of setTypeface(null, style). */
+    /** The look's typeface (Mukta Mahee in ਕੇਸਰੀ) in normal or bold — use instead of setTypeface(null, style). */
     static void face(android.widget.TextView t, int style) {
         if (regular == null) {
             try {
-                regular = t.getResources().getFont(R.font.mukta_mahee_regular);
-                bold = t.getResources().getFont(R.font.mukta_mahee_bold);
+                regular = t.getResources().getFont(LOOK_FONTS[look][0]);
+                bold = t.getResources().getFont(LOOK_FONTS[look][1]);
             } catch (Exception e) {
                 regular = android.graphics.Typeface.DEFAULT;
                 bold = android.graphics.Typeface.DEFAULT_BOLD;

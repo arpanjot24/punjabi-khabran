@@ -131,6 +131,7 @@ public class TvPlayerActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
+        Ui.applyLook(this);
         super.onCreate(b);
         String url = getIntent().getStringExtra("url");
         name = getIntent().getStringExtra("name");

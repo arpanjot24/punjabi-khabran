@@ -187,5 +187,17 @@ final class Lang {
           "ਹਿੰਦੁਸਤਾਨ ਟਾਈਮਜ਼", "Hindustan Times", "ਨਿਊਜ਼18 ਪੰਜਾਬ", "News18 Punjab", "ਪੀਟੀਸੀ ਨਿਊਜ਼", "PTC News", "ਏਬੀਪੀ ਸਾਂਝਾ", "ABP Sanjha",
           "ਜ਼ੀ ਪੰਜਾਬ ਹਰਿਆਣਾ ਹਿਮਾਚਲ", "Zee Punjab Haryana Himachal", "ਪ੍ਰੋ ਪੰਜਾਬ ਟੀਵੀ", "Pro Punjab TV", "ਨਿਊਜ਼18 ਪੰਜਾਬ ਤੋਂ", "News18 Punjab",
           "ਪੰਜਾਬ ਟੈਲੀਵਿਜ਼ਨ", "Punjab Television", "ਰੋਜ਼ਾਨਾ ਸਪੋਕਸਮੈਨ", "Rozana Spokesman", "ਡੇਲੀ ਪੋਸਟ ਪੰਜਾਬੀ", "Daily Post Punjabi");
+        // ---- the looks (⚙ → Look)
+        p("ਦਿੱਖ", "Look",
+          "ਕੇਸਰੀ", "Saffron",
+          "ਅਖ਼ਬਾਰ", "Newspaper",
+          "ਫੁਲਕਾਰੀ", "Phulkari",
+          "ਰੇਡੀਓ ਰਾਤ", "Night radio",
+          "ਵੱਡਾ ਤੇ ਸਾਫ਼", "Extra large",
+          "ਨਿੱਘਾ ਤੇ ਸ਼ਾਂਤ ਕੇਸਰੀ (ਹੁਣ ਵਾਲਾ)", "Warm, calm saffron (the usual look)",
+          "ਛਪੇ ਅਖ਼ਬਾਰ ਵਰਗਾ: ਚਿੱਟਾ ਕਾਗ਼ਜ਼, ਕਾਲੇ ਅੱਖਰ", "Like the printed paper: white page, black letters",
+          "ਪੰਜਾਬ ਦੇ ਰੰਗ: ਗੂੜ੍ਹਾ ਲਾਲ ਤੇ ਸੁਨਹਿਰੀ", "Punjab's colours: deep maroon and gold",
+          "ਹਮੇਸ਼ਾ ਹਨੇਰਾ, ਸੁਣਨ ਲਈ ਬਣਿਆ", "Always dark, made for listening",
+          "ਸਭ ਤੋਂ ਵੱਡੇ ਤੇ ਸਾਫ਼ ਅੱਖਰ", "The biggest, clearest letters");
     }
 }

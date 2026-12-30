@@ -27,6 +27,7 @@ public class TvNowActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
+        Ui.applyLook(this);
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         float d = getResources().getDisplayMetrics().density;

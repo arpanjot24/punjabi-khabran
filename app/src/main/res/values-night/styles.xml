@@ -1,13 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- dark mode version of the app theme -->
-    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">@color/bar</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:navigationBarColor">@color/bar</item>
-        <item name="android:colorAccent">@color/accent</item>
-        <item name="android:colorPrimary">@color/accent</item>
+    <!-- 1 ਕੇਸਰੀ (saffron) at night (follows the phone's dark-theme setting); the other looks stay as they are -->
+    <style name="AppTheme" parent="Look.Dark">
+        <item name="c_bg">#FF121212</item>
+        <item name="c_bar">#FF1C1C1C</item>
+        <item name="c_text">#FFF0F0F0</item>
+        <item name="c_text2">#FFD4D4D4</item>
+        <item name="c_meta">#FFAAAAAA</item>
+        <item name="c_accent">#FFD9622B</item>
+        <item name="c_line">#FF333333</item>
+        <item name="c_card">#FF1E1E1E</item>
+        <item name="c_card_stroke">#FF333333</item>
+        <item name="c_card_read">#FF172219</item>
+        <item name="c_card_read_stroke">#FF2F5E35</item>
+        <item name="c_pill_read">#FF1F3A22</item>
+        <item name="c_outline">#FFBDBDBD</item>
+        <item name="c_tab_stroke">#FF6E6E6E</item>
+        <item name="c_ripple">#33FFFFFF</item>
+        <item name="c_placeholder">#FF2A2A2A</item>
+        <item name="c_green">#FF6CC070</item>
+        <item name="c_now_playing">#FF3A2618</item>
+        <item name="c_pull_bg">#FF2A1E16</item>
+        <item name="c_pull_text">#FFDDDDDD</item>
+        <item name="c_listen">#FF3A2618</item>
+        <item name="c_on_accent">#FFFFFFFF</item>
+        <item name="c_listen_ink">#FFFFFFFF</item>
+        <item name="c_play">#FFE0692F</item>
+        <item name="c_play_ink">#FFFFFFFF</item>
+        <item name="c_kick">#FFD9622B</item>
+        <item name="r_card">16dp</item>
+        <item name="r_btn">12dp</item>
+        <item name="r_pill">24dp</item>
         <item name="android:fontFamily">@font/mukta</item>
     </style>
+
 </resources>

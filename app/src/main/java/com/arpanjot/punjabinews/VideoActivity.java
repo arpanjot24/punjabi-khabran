@@ -119,6 +119,7 @@ public class VideoActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
+        Ui.applyLook(this);
         super.onCreate(b);
         debate = getIntent().getStringExtra("yt") != null; // a debate from 🗣 ਬਹਿਸਾਂ, not Punjab Television
         id = debate ? getIntent().getStringExtra("yt") : PtvVideo.id(this);
@@ -200,7 +201,7 @@ public class VideoActivity extends Activity {
         pauseBtn.setGravity(Gravity.CENTER);
         pauseBtn.setTextSize(18 * Math.min(scale, 1.15f));
         Ui.face(pauseBtn, android.graphics.Typeface.BOLD);
-        pauseBtn.setTextColor(0xFFFFFFFF);
+        pauseBtn.setTextColor(getColor(R.color.on_accent));
         pauseBtn.setBackgroundResource(R.drawable.btn_listen);
         pauseBtn.setPadding(pad, (int) (10 * d), pad, (int) (10 * d));
         pauseBtn.setVisibility(View.GONE);
@@ -408,7 +409,7 @@ public class VideoActivity extends Activity {
                 pauseBtn.setVisibility(View.VISIBLE);
                 Ui.icons(pauseBtn, playing ? Ui.L("⏸  ਰੋਕੋ") : Ui.L("▶  ਚਲਾਓ"));
                 pauseBtn.setBackgroundResource(playing ? R.drawable.btn_listen : R.drawable.btn_outline);
-                pauseBtn.setTextColor(playing ? 0xFFFFFFFF : getColor(R.color.text));
+                pauseBtn.setTextColor(playing ? getColor(R.color.on_accent) : getColor(R.color.text));
             });
         }
     }

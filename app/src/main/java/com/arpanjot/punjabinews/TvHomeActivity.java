@@ -31,6 +31,7 @@ public class TvHomeActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
+        Ui.applyLook(this);
         super.onCreate(b);
         d = getResources().getDisplayMetrics().density;
         scroll = new ScrollView(this);

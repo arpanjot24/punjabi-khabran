@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ਫੁਲਕਾਰੀ: the cream ground with a quiet diamond lattice, as in phulkari embroidery -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><color android:color="#FFFBF3E4" /></item>
+    <item><bitmap android:src="@drawable/phulkari_tile" android:tileMode="repeat" /></item>
+</layer-list>

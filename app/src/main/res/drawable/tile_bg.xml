@@ -5,21 +5,21 @@
         <shape android:shape="rectangle">
             <solid android:color="@color/card" />
             <stroke android:width="5dp" android:color="@color/text" />
-            <corners android:radius="16dp" />
+            <corners android:radius="?attr/r_card" />
         </shape>
     </item>
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
             <solid android:color="@color/card_stroke" />
             <stroke android:width="2dp" android:color="@color/accent" />
-            <corners android:radius="16dp" />
+            <corners android:radius="?attr/r_card" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/card" />
             <stroke android:width="1dp" android:color="@color/card_stroke" />
-            <corners android:radius="16dp" />
+            <corners android:radius="?attr/r_card" />
         </shape>
     </item>
 </selector>

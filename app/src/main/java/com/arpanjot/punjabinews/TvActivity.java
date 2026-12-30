@@ -28,6 +28,7 @@ public class TvActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
 
     @Override protected void onCreate(Bundle b) {
+        Ui.applyLook(this);
         super.onCreate(b);
         Ui.orient(this);
         float d = getResources().getDisplayMetrics().density;
