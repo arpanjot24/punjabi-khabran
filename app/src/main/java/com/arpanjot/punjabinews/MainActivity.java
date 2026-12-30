@@ -575,7 +575,25 @@ public class MainActivity extends Activity {
         boolean on = speaker.isSpeaking("bulletin");
         boolean nothingNew = bulletinNo.isEmpty() && !on;
         Integer no = speaker.bulletinStory() == null ? null : playingNo.get(speaker.bulletinStory());
-        if (nothingNew) {
+        float d = getResources().getDisplayMetrics().density;
+        boolean card = !nothingNew && !on;
+        // the listen card: ▶ in a circle, the name, and how many stories and minutes; else a plain centred button
+        b.setGravity(card ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.CENTER);
+        b.setCompoundDrawablesRelativeWithIntrinsicBounds(card ? R.drawable.listen_play : 0, 0, 0, 0);
+        b.setCompoundDrawablePadding((int) (14 * d));
+        b.setPadding((int) ((card ? 14 : 10) * d), (int) ((card ? 14 : 7) * d), (int) (10 * d), (int) ((card ? 14 : 7) * d));
+        if (card) {
+            SpannableStringBuilder t = new SpannableStringBuilder(Ui.L("ਅੱਜ ਦਾ ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ"));
+            t.setSpan(new RelativeSizeSpan(1.15f), 0, t.length(), 0);
+            int from = t.length();
+            t.append("\n").append(String.valueOf(bulletinNo.size())).append(bulletinNo.size() == 1 ? Ui.L(" ਖ਼ਬਰ") : Ui.L(" ਖ਼ਬਰਾਂ"))
+                    .append(Ui.L("  ·  ਲਗਭਗ ")).append(String.valueOf(minutes(bulletinMs))).append(Ui.L(" ਮਿੰਟ"));
+            t.setSpan(new RelativeSizeSpan(0.8f), from, t.length(), 0);
+            t.setSpan(new ForegroundColorSpan(0xFFE8D8CC), from, t.length(), 0);
+            b.setText(t);
+            b.setBackgroundResource(R.drawable.listen_card);
+            b.setTextColor(0xFFFFFFFF);
+        } else if (nothingNew) {
             // everything today has been heard or read: say so instead of repeating it
             Ui.icons(b, Ui.L("✓  ਅੱਜ ਦੀਆਂ ਸਾਰੀਆਂ ਖ਼ਬਰਾਂ ਸੁਣ ਲਈਆਂ\nਨਵੀਆਂ ਖ਼ਬਰਾਂ ਆਉਣ ਤੇ ਖ਼ਬਰਨਾਮਾ ਫਿਰ ਬਣੇਗਾ"));
             b.setBackgroundResource(R.drawable.btn_outline);
@@ -585,10 +603,6 @@ public class MainActivity extends Activity {
             Ui.icons(b, (speaker.isPaused() ? Ui.L("⏸  ਰੁਕਿਆ ਹੋਇਆ") : Ui.L("⏹  ਖ਼ਬਰਨਾਮਾ ਬੰਦ ਕਰੋ")) + where);
             b.setBackgroundResource(speaker.isPaused() ? R.drawable.btn_outline : R.drawable.btn_listen);
             b.setTextColor(speaker.isPaused() ? getColor(R.color.text) : 0xFFFFFFFF);
-        } else {
-            Ui.icons(b, Ui.L("▶  ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ  ·  ਲਗਭਗ ") + minutes(bulletinMs) + Ui.L(" ਮਿੰਟ"));
-            b.setBackgroundResource(R.drawable.btn_listen);
-            b.setTextColor(0xFFFFFFFF);
         }
         b.setTextSize((nothingNew ? 14 : 16) * Math.min(scale, 1.15f));
         // while paused, the big button stops; ▶ in the row carries on

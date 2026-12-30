@@ -47,7 +47,7 @@ final class Lang {
         p("▶ ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ", "▶ Listen to the bulletin", "  ·  ਰੁਕਿਆ ਹੋਇਆ", "  ·  paused",
           "✓  ਅੱਜ ਦੀਆਂ ਸਾਰੀਆਂ ਖ਼ਬਰਾਂ ਸੁਣ ਲਈਆਂ\nਨਵੀਆਂ ਖ਼ਬਰਾਂ ਆਉਣ ਤੇ ਖ਼ਬਰਨਾਮਾ ਫਿਰ ਬਣੇਗਾ", "✓  You've heard all of today's news\nA new bulletin comes with new stories",
           "  ·  ਖ਼ਬਰ ", "  ·  story ", "⏸  ਰੁਕਿਆ ਹੋਇਆ", "⏸  Paused", "⏹  ਖ਼ਬਰਨਾਮਾ ਬੰਦ ਕਰੋ", "⏹  Stop the bulletin",
-          "▶  ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ  ·  ਲਗਭਗ ", "▶  Listen to the bulletin  ·  about ", " ਮਿੰਟ", " min",
+          "ਅੱਜ ਦਾ ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ", "Listen to today's bulletin", "  ·  ਲਗਭਗ ", "  ·  about ", " ਮਿੰਟ", " min",
           "ਛੋਟਾ ਖ਼ਬਰਨਾਮਾ", "Short bulletin", "ਵਿਸਥਾਰ ਵਾਲਾ", "Detailed",
           "ਵਿਸਥਾਰ ਵਾਲਾ ਖ਼ਬਰਨਾਮਾ: ਘੱਟ ਖ਼ਬਰਾਂ, ਹਰ ਖ਼ਬਰ ਦੀ ਪੂਰੀ ਤਸਵੀਰ।", "Detailed bulletin: fewer stories, the full picture of each.",
           "ਛੋਟਾ ਖ਼ਬਰਨਾਮਾ: ਹਰ ਖ਼ਬਰ ਦੀ ਸੁਰਖ਼ੀ ਤੇ ਇੱਕ-ਦੋ ਗੱਲਾਂ।", "Short bulletin: each story's headline and a point or two.",

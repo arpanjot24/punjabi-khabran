@@ -22,4 +22,5 @@
     <color name="now_playing">#FF3A2618</color>
     <color name="pull_bg">#FF2A1E16</color>
     <color name="pull_text">#FFDDDDDD</color>
+    <color name="listen">#FF3A2618</color>
 </resources>
