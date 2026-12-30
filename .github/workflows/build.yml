@@ -34,11 +34,12 @@ jobs:
           gradle-version: '8.7'
 
       - name: Test build (debug)
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'workflow_dispatch' }}
         run: gradle assembleFamilyDebug --no-daemon -q
 
+      # (run by hand from the Actions tab or "gh workflow run build.yml": builds and checks a signed APK, publishes nothing)
       - name: Release build (signed)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           FAMILY_KEYSTORE_B64: ${{ secrets.FAMILY_KEYSTORE_B64 }}
           GH_TOKEN: ${{ github.token }}
@@ -46,7 +47,7 @@ jobs:
           set -e
           TAG="${GITHUB_REF_NAME}"
           NAME=$(grep -oP "versionName '\K[^']+" app/build.gradle)
-          if [ "v$NAME" != "$TAG" ]; then echo "Tag $TAG does not match versionName $NAME in app/build.gradle"; exit 1; fi
+          if [[ "$GITHUB_REF" == refs/tags/* ]] && [ "v$NAME" != "$TAG" ]; then echo "Tag $TAG does not match versionName $NAME in app/build.gradle"; exit 1; fi
           if [ -z "$FAMILY_KEYSTORE_B64" ]; then echo "Secret FAMILY_KEYSTORE_B64 is missing"; exit 1; fi
           echo "$FAMILY_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/family.keystore"
           gradle assembleFamilyRelease -PfamilyKeystore="$RUNNER_TEMP/family.keystore" --no-daemon -q
@@ -57,6 +58,7 @@ jobs:
           "$SIGNER" verify --print-certs "$APK" | tee certs.txt
           grep -q "SHA-256 digest: 53359a67245a1c77517c3e8cfd3bb792b654b4c95f4ff483b3f22ac0c0382135" certs.txt \
             || { echo "APK is not signed with the family key"; exit 1; }
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then echo "Signed APK OK (check only, nothing published)"; exit 0; fi
           cp "$APK" "PunjabiKhabran-family-$TAG.apk"
           git tag -l --format='%(contents)' "$TAG" > notes.txt
           [ -s notes.txt ] || echo "$TAG" > notes.txt
