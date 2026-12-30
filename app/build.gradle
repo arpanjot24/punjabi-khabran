@@ -25,7 +25,9 @@ android {
         // family version: signed with this computer's key, the same one the copies on Mom's phone and the
         // tablet were installed with â€” so updates from GitHub install over them without losing anything
         family {
-            storeFile file(System.getProperty('user.home') + '/.android/debug.keystore')
+            // (GitHub's release build passes the same key, kept in the repo's secrets, as -PfamilyKeystore=...)
+            storeFile file(project.hasProperty('familyKeystore') ? project.property('familyKeystore')
+                    : System.getProperty('user.home') + '/.android/debug.keystore')
             storePassword 'android'
             keyAlias 'androiddebugkey'
             keyPassword 'android'

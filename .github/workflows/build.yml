@@ -1,0 +1,64 @@
+# Builds the app on GitHub, so it can be changed and released without the home PC.
+#
+# - Every push to main: a test build (does it compile?). Nothing is published.
+# - Pushing a tag "vX.Y.Z" (annotated; its message becomes the release notes): the family APK is built, signed
+#   with the same key as the copies already installed (secret FAMILY_KEYSTORE_B64), checked against that key's
+#   fingerprint, and published as GitHub release vX.Y.Z, where the app's update button finds it.
+#   The tag must match versionName in app/build.gradle (bump versionCode too).
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Test build (debug)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: gradle assembleFamilyDebug --no-daemon -q
+
+      - name: Release build (signed)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          FAMILY_KEYSTORE_B64: ${{ secrets.FAMILY_KEYSTORE_B64 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="${GITHUB_REF_NAME}"
+          NAME=$(grep -oP "versionName '\K[^']+" app/build.gradle)
+          if [ "v$NAME" != "$TAG" ]; then echo "Tag $TAG does not match versionName $NAME in app/build.gradle"; exit 1; fi
+          if [ -z "$FAMILY_KEYSTORE_B64" ]; then echo "Secret FAMILY_KEYSTORE_B64 is missing"; exit 1; fi
+          echo "$FAMILY_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/family.keystore"
+          gradle assembleFamilyRelease -PfamilyKeystore="$RUNNER_TEMP/family.keystore" --no-daemon -q
+          rm -f "$RUNNER_TEMP/family.keystore"
+          APK=app/build/outputs/apk/family/release/app-family-release.apk
+          # the same key as the installed copies, or nothing is published (a different key cannot update them)
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$SIGNER" verify --print-certs "$APK" | tee certs.txt
+          grep -q "SHA-256 digest: 53359a67245a1c77517c3e8cfd3bb792b654b4c95f4ff483b3f22ac0c0382135" certs.txt \
+            || { echo "APK is not signed with the family key"; exit 1; }
+          cp "$APK" "PunjabiKhabran-family-$TAG.apk"
+          git tag -l --format='%(contents)' "$TAG" > notes.txt
+          [ -s notes.txt ] || echo "$TAG" > notes.txt
+          gh release create "$TAG" "PunjabiKhabran-family-$TAG.apk#PunjabiKhabran-$TAG.apk" \
+            --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.txt
