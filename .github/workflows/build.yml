@@ -1,6 +1,8 @@
 # Builds the app on GitHub, so it can be changed and released without the home PC.
 #
 # - Every push to main: a test build (does it compile?). Nothing is published.
+# - Started by hand (Actions → build → Run workflow) with "publish" ticked: the same as pushing the tag below,
+#   with the release v<versionName> and its tag made by GitHub on the chosen branch's latest commit.
 # - Pushing a tag "vX.Y.Z" (annotated; its message becomes the release notes): the family APK is built, signed
 #   with the same key as the copies already installed (secret FAMILY_KEYSTORE_B64), checked against that key's
 #   fingerprint, and published as GitHub release vX.Y.Z, where the app's update button finds it.
@@ -12,6 +14,15 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish release v<versionName> from this commit (unticked: only check the signed build)'
+        type: boolean
+        default: false
+      notes:
+        description: 'Release notes (when publishing)'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -37,16 +48,21 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'workflow_dispatch' }}
         run: gradle assembleFamilyDebug --no-daemon -q
 
-      # (run by hand from the Actions tab or "gh workflow run build.yml": builds and checks a signed APK, publishes nothing)
+      # (run by hand from the Actions tab: builds and checks a signed APK; publishes only with "publish" ticked)
       - name: Release build (signed)
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           FAMILY_KEYSTORE_B64: ${{ secrets.FAMILY_KEYSTORE_B64 }}
           GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
         run: |
           set -e
-          TAG="${GITHUB_REF_NAME}"
           NAME=$(grep -oP "versionName '\K[^']+" app/build.gradle)
+          TAG="${GITHUB_REF_NAME}"
+          PUBLISH=false
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then PUBLISH=true; fi
+          # a hand-started run with "publish" ticked: the release (and its tag) v<versionName> on this commit
+          if [ "${{ inputs.publish }}" = "true" ]; then PUBLISH=true; TAG="v$NAME"; fi
           if [[ "$GITHUB_REF" == refs/tags/* ]] && [ "v$NAME" != "$TAG" ]; then echo "Tag $TAG does not match versionName $NAME in app/build.gradle"; exit 1; fi
           if [ -z "$FAMILY_KEYSTORE_B64" ]; then echo "Secret FAMILY_KEYSTORE_B64 is missing"; exit 1; fi
           echo "$FAMILY_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/family.keystore"
@@ -58,9 +74,10 @@ jobs:
           "$SIGNER" verify --print-certs "$APK" | tee certs.txt
           grep -q "SHA-256 digest: 53359a67245a1c77517c3e8cfd3bb792b654b4c95f4ff483b3f22ac0c0382135" certs.txt \
             || { echo "APK is not signed with the family key"; exit 1; }
-          if [[ "$GITHUB_REF" != refs/tags/* ]]; then echo "Signed APK OK (check only, nothing published)"; exit 0; fi
+          if [ "$PUBLISH" != true ]; then echo "Signed APK OK (check only, nothing published)"; exit 0; fi
           cp "$APK" "PunjabiKhabran-family-$TAG.apk"
           git tag -l --format='%(contents)' "$TAG" > notes.txt
+          [ -s notes.txt ] || printf '%s\n' "$NOTES" > notes.txt
           [ -s notes.txt ] || echo "$TAG" > notes.txt
           gh release create "$TAG" "PunjabiKhabran-family-$TAG.apk#PunjabiKhabran-$TAG.apk" \
-            --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.txt
+            --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.txt --target "$GITHUB_SHA"
