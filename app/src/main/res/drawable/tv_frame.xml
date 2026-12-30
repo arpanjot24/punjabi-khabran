@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TV: the card the remote is on, with a thick bright frame -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/card" />
+    <stroke android:width="5dp" android:color="@color/text" />
+    <corners android:radius="16dp" />
+</shape>

@@ -55,6 +55,7 @@ public class TvHomeActivity extends Activity {
         setContentView(root);
         gridW = getResources().getDisplayMetrics().widthPixels - railW - (int) (68 * d);
         buildRail();
+        if (Ui.langChosen(this)) Ui.newLookTip(this);
     }
 
     private void buildRail() {
@@ -68,20 +69,9 @@ public class TvHomeActivity extends Activity {
     }
 
     private void railItem(String tag, String text, boolean on, View.OnClickListener click) {
-        TextView t = new TextView(this);
-        Ui.icons(t, text);
-        t.setTextSize(18);
-        t.setTextColor(on ? 0xFFFFFFFF : getColor(R.color.text));
-        Ui.face(t, Typeface.BOLD);
-        t.setBackgroundResource(on ? R.drawable.rail_on : R.drawable.rail_item);
-        t.setPadding((int) (16 * d), (int) (7 * d), (int) (12 * d), (int) (9 * d));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = (int) (4 * d);
+        TextView t = Ui.railItem(this, text, on, click);
         t.setTag(tag);
-        t.setFocusable(true);
-        t.setClickable(true);
-        t.setOnClickListener(click);
-        rail.addView(t, lp);
+        rail.addView(t);
     }
 
     /** A section from the list: the news screen on that tab. */

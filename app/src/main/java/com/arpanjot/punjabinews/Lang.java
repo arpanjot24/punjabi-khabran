@@ -21,7 +21,15 @@ final class Lang {
           "🔬 ਵਿਗਿਆਨ", "🔬 Science", "ਮੁੱਖ ਖ਼ਬਰਾਂ", "Main news", "ਪੰਜਾਬ", "Punjab", "ਦੇਸ਼", "India", "ਦੁਨੀਆ", "World",
           "ਖੇਡਾਂ", "Sports", "📅 ਪੁਰਾਣੀਆਂ", "📅 Earlier", "📺 ਟੀਵੀ", "📺 TV", "ਅੱਖਰ", "Text", "ਰਫ਼ਤਾਰ", "Speed",
           "ਰਫ਼ਤਾਰ\n", "Speed\n", "ਸੈਟਿੰਗਾਂ", "Settings",
-          "ਅੱਖਰ ਤੇ ਆਵਾਜ਼", "Text and voice", "ਘਰ", "Home", "ਭਾਸ਼ਾ", "Language",
+          "ਅੱਖਰ ਤੇ ਆਵਾਜ਼", "Text and voice", "ਐਪ ਦਾ ਨਵਾਂ ਰੂਪ", "The app's new look", "ਬੰਦ", "Off",
+          "ਖ਼ਬਰਾਂ ਇਕੱਠੀਆਂ ਹੋ ਰਹੀਆਂ ਹਨ…", "Gathering the news…", "ਸਵੇਰ ਦਾ ਖ਼ਬਰਨਾਮਾ", "Morning bulletin",
+          "ਅੱਜ ਦਾ ਖ਼ਬਰਨਾਮਾ ਤਿਆਰ ਹੈ", "Today's bulletin is ready", "ਸੁਣਨ ਲਈ ਇੱਥੇ ਦਬਾਓ", "Tap here to listen",
+          "ਬੰਦ · ਚੁਣੋ ਕਿਸ ਵੇਲੇ ਯਾਦ ਕਰਾਈਏ", "Off · choose when to be reminded",
+          "• Aa: ਅੱਖਰ ਵੱਡੇ-ਛੋਟੇ, ਪੜ੍ਹਨ ਦੀ ਰਫ਼ਤਾਰ ਤੇ ਭਾਸ਼ਾ।\n\n• ⋮: ਲਾਈਵ ਟੀਵੀ ਤੇ ਸੈਟਿੰਗਾਂ।\n\n• ਉੱਪਰ ਵੱਡਾ ਕਾਰਡ: ਅੱਜ ਦਾ ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ।\n\n• 👍 👎: ਪੂਰੀ ਖ਼ਬਰ ਖੋਲ੍ਹ ਕੇ, ਸੁਣੋ ਵਾਲੇ ਬਟਨ ਦੇ ਹੇਠਾਂ।",
+          "• Aa: letter size, reading speed and language.\n\n• ⋮: live TV and settings.\n\n• The big card at the top: listen to today's bulletin.\n\n• 👍 👎: open the full story; they are under the listen button.",
+          "• ਖੱਬੇ ਪਾਸੇ ਦੀ ਸੂਚੀ: ਸਾਰੇ ਹਿੱਸੇ, ਅੱਖਰਾਂ ਦਾ ਆਕਾਰ (Aa) ਤੇ ਸੈਟਿੰਗਾਂ। ਰਿਮੋਟ ਦਾ ← ਬਟਨ ਉੱਥੇ ਲੈ ਜਾਂਦਾ ਹੈ।\n\n• ਰਿਮੋਟ ਦਾ ▶⏸ ਬਟਨ ਖ਼ਬਰਨਾਮਾ ਸ਼ੁਰੂ ਕਰਦਾ ਹੈ।\n\n• ਪਿੱਛੇ ਵਾਲਾ ਬਟਨ ਪਹਿਲਾਂ ਖੱਬੀ ਸੂਚੀ ਤੇ ਲੈ ਜਾਂਦਾ ਹੈ।",
+          "• The list on the left: every section, letter size (Aa) and settings. The remote's ← button takes you there.\n\n• The remote's ▶⏸ button starts the bulletin.\n\n• The Back button first takes you to the list on the left.",
+          "ਘਰ", "Home", "ਭਾਸ਼ਾ", "Language",
           "ਖ਼ਬਰਾਂ ਇਸ ਆਕਾਰ ਦੇ ਅੱਖਰਾਂ ਵਿੱਚ ਦਿਸਣਗੀਆਂ", "The news will look this size");
         // ---- list
         p("🎁 ਮੁਫ਼ਤ ਸਹੂਲਤਾਂ ਦੇ ਐਲਾਨ", "🎁 Freebie announcements",

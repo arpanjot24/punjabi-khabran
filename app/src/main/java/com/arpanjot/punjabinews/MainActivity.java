@@ -305,6 +305,7 @@ public class MainActivity extends Activity {
                 all = cached;
                 show();
                 openFromAlert(getIntent());
+                listenFromIntent(getIntent());
                 if (System.currentTimeMillis() - repo.lastFetch() > STALE_MS || cached.isEmpty()) refresh();
             });
             Importance.prepare(cached); // every story's checks, off the screen's thread
@@ -316,7 +317,11 @@ public class MainActivity extends Activity {
         live = this;
         if (b == null && Ui.tv(this) && Ui.langChosen(this)) startActivity(new Intent(this, TvHomeActivity.class)); // a TV: its own home screen
         if (!Ui.langChosen(this)) Ui.askLang(this); // first start: ਪੰਜਾਬੀ or English?
-        else Updater.checkDaily(this); // a newer version on GitHub? a popup each time the app opens
+        else {
+            Updater.checkDaily(this); // a newer version on GitHub? a popup each time the app opens
+            if (!Ui.tv(this)) Ui.newLookTip(this); // (a TV shows its own on the TV home)
+        }
+        Morning.schedule(this);
         NewsRepository.removeOldAi(this); // (the AI summaries were taken out: free their space)
     }
 
@@ -466,7 +471,10 @@ public class MainActivity extends Activity {
         m.setText(meta);
         m.setTextSize(14 * scale);
         v.setOnClickListener(x -> open(n));
-        thumbs(v, n, true);
+        v.findViewById(R.id.like).setVisibility(View.GONE); // 👍 👎 are on the full story
+        v.findViewById(R.id.dislike).setVisibility(View.GONE);
+        v.setAlpha(Likes.vote(this, n.id) < 0 ? 0.45f : 1f);
+        if (Ui.tv(this)) { v.setFocusable(true); if (!now) v.setBackgroundResource(R.drawable.row_tv); }
         return v;
     }
 
@@ -962,6 +970,20 @@ public class MainActivity extends Activity {
 
     /** "am start … --ei play N" presses 🔊 on the N-th story of the open tab (for checking from a computer). */
     /** A news notification was tapped: open its story. */
+    /** The widget's ▶ and the morning notification: the ਖ਼ਬਰਨਾਮਾ, once the voice and today's news are ready. */
+    private void listenFromIntent(Intent i) {
+        if (i == null || !i.getBooleanExtra("listen", false)) return;
+        i.removeExtra("listen");
+        Runnable[] tryNow = new Runnable[1];
+        int[] left = {60}; // up to half a minute
+        tryNow[0] = () -> {
+            if (isFinishing() || playback.bulletin()) return;
+            if (speaker.isReady() && !all.isEmpty() && readyList == all) tvPlay("short");
+            else if (left[0]-- > 0) main.postDelayed(tryNow[0], 500);
+        };
+        tryNow[0].run();
+    }
+
     private void openFromAlert(Intent i) {
         String id = i == null ? null : i.getStringExtra("openStory");
         if (id == null) return;
@@ -972,6 +994,7 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (i.hasExtra("openStory")) { openFromAlert(i); return; }
+        if (i.hasExtra("listen")) { listenFromIntent(i); return; }
         if (!BuildConfig.DEBUG) return; // everything below is a hook for testing from a computer
         if (i.hasExtra("tab")) { // "--ei tab N" on a running app (testing)
             int t = Math.max(0, Math.min(TAB_NAMES.length - 1, i.getIntExtra("tab", DEFAULT_TAB)));
@@ -1048,6 +1071,13 @@ public class MainActivity extends Activity {
         return String.format(java.util.Locale.ROOT, "%.2f", speaker.rate()).replaceAll("0+$", "").replaceAll("\\.$", "") + "x";
     }
 
+    /** A menu word a size bigger than Android's own (easier to read). */
+    private static CharSequence big(String s) {
+        SpannableStringBuilder b = new SpannableStringBuilder(s);
+        b.setSpan(new RelativeSizeSpan(1.3f), 0, b.length(), 0);
+        return b;
+    }
+
     /** Phones and tablets: one slim bar; the second row's controls and the language move into the Aa panel. */
     private void slimTop() {
         ((View) findViewById(R.id.settings).getParent()).setVisibility(View.GONE); // the second row
@@ -1055,110 +1085,16 @@ public class MainActivity extends Activity {
         View aa = findViewById(R.id.aaButton), more = findViewById(R.id.moreButton);
         aa.setVisibility(View.VISIBLE);
         more.setVisibility(View.VISIBLE);
-        aa.setOnClickListener(v -> aaPanel());
+        aa.setOnClickListener(v -> Ui.aaPanel(this, this::changeSize, this::changeSpeed, this::rateText));
         more.setOnClickListener(v -> {
             android.widget.PopupMenu m = new android.widget.PopupMenu(this, v);
-            if (!BuildConfig.SAFE) m.getMenu().add(0, 1, 0, Ui.L("ਲਾਈਵ ਟੀਵੀ"));
-            m.getMenu().add(0, 2, 0, Ui.L("ਸੈਟਿੰਗਾਂ"));
+            if (!BuildConfig.SAFE) m.getMenu().add(0, 1, 0, big(Ui.L("ਲਾਈਵ ਟੀਵੀ")));
+            m.getMenu().add(0, 2, 0, big(Ui.L("ਸੈਟਿੰਗਾਂ")));
             m.setOnMenuItemClickListener(i -> { if (i.getItemId() == 1) openTv(); else SettingsDialog.show(this); return true; });
             m.show();
         });
         counter.setVisibility(View.VISIBLE); // (the date, and the stories left)
         onScrolled(0, 0);
-    }
-
-    /** The Aa panel at the bottom: letter size (with a preview), reading speed and language. */
-    private void aaPanel() {
-        float d = getResources().getDisplayMetrics().density;
-        android.app.Dialog dlg = new android.app.Dialog(this);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundResource(R.drawable.card_bg);
-        int p = (int) (18 * d);
-        box.setPadding(p, p, p, p);
-
-        TextView title = text(Ui.L("ਅੱਖਰ ਤੇ ਆਵਾਜ਼"), 20, true);
-        box.addView(title);
-        TextView prev = text(Ui.L("ਖ਼ਬਰਾਂ ਇਸ ਆਕਾਰ ਦੇ ਅੱਖਰਾਂ ਵਿੱਚ ਦਿਸਣਗੀਆਂ"), 22 * scale, true);
-        prev.setBackgroundColor(getColor(R.color.bg));
-        prev.setPadding(p * 2 / 3, p / 2, p * 2 / 3, p * 2 / 3);
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
-        pl.setMargins(0, p / 2, 0, p);
-        box.addView(prev, pl);
-
-        TextView size = text("", 18, true), rate = text(rateText(), 18, true);
-        size.setTextColor(getColor(R.color.accent));
-        Runnable sizeShown = () -> {
-            StringBuilder b = new StringBuilder();
-            for (int i = 0; i < Ui.SCALES.length; i++) b.append(i <= Ui.scaleIndex(this) ? "●" : "○");
-            size.setText(b);
-            prev.setTextSize(22 * scale);
-        };
-        sizeShown.run();
-        box.addView(aaRow(Ui.L("ਅੱਖਰ"), getString(R.string.smaller), size, getString(R.string.bigger),
-                () -> { changeSize(-1); sizeShown.run(); }, () -> { changeSize(1); sizeShown.run(); }));
-        box.addView(aaRow(Ui.L("ਰਫ਼ਤਾਰ"), "−", rate, "+",
-                () -> { changeSpeed(-1); rate.setText(rateText()); }, () -> { changeSpeed(1); rate.setText(rateText()); }));
-
-        LinearLayout langs = aaRow(Ui.L("ਭਾਸ਼ਾ"), null, null, null, null, null);
-        for (boolean english : new boolean[]{false, true}) {
-            TextView b = text(english ? "English" : "ਪੰਜਾਬੀ", 17, true);
-            b.setGravity(Gravity.CENTER);
-            boolean on = english == Ui.en;
-            b.setBackgroundResource(on ? R.drawable.tab_on : R.drawable.btn_outline);
-            if (on) b.setTextColor(0xFFFFFFFF);
-            b.setOnClickListener(v -> {
-                if (english == Ui.en) return;
-                Toast.makeText(this, english ? "Switching to English…" : "ਪੰਜਾਬੀ…", Toast.LENGTH_SHORT).show();
-                v.postDelayed(() -> Ui.setLang(this, english), 350);
-            });
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, (int) (48 * d), 1);
-            bl.setMarginStart((int) (8 * d));
-            langs.addView(b, bl);
-        }
-        box.addView(langs);
-
-        dlg.setContentView(box);
-        android.view.Window w = dlg.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-            w.setGravity(Gravity.BOTTOM);
-            w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels, (int) (520 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-        dlg.show();
-    }
-
-    /** One row of the Aa panel: its name, then − value + (or nothing, for the caller to fill). */
-    private LinearLayout aaRow(String name, String minus, TextView value, String plus, Runnable less, Runnable moreR) {
-        float d = getResources().getDisplayMetrics().density;
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, (int) (6 * d), 0, (int) (6 * d));
-        TextView n = text(name, 17, false);
-        row.addView(n, new LinearLayout.LayoutParams((int) (84 * d), -2));
-        if (minus == null) return row;
-        row.addView(aaBtn(minus, less), new LinearLayout.LayoutParams((int) (56 * d), (int) (48 * d)));
-        value.setGravity(Gravity.CENTER);
-        row.addView(value, new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(aaBtn(plus, moreR), new LinearLayout.LayoutParams((int) (56 * d), (int) (48 * d)));
-        return row;
-    }
-
-    private TextView aaBtn(String label, Runnable r) {
-        TextView b = text(label, 20, true);
-        b.setGravity(Gravity.CENTER);
-        b.setBackgroundResource(R.drawable.btn_outline);
-        b.setOnClickListener(v -> r.run());
-        return b;
-    }
-
-    private TextView text(String s, float sp, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(getColor(R.color.text));
-        Ui.face(t, bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-        return t;
     }
 
     /** Redraws the list (a new AI summary is ready, a setting changed). */
@@ -1171,6 +1107,7 @@ public class MainActivity extends Activity {
     }
 
     private void buildTabs() {
+        boolean hadFocus = tabs.hasFocus(), rail = Ui.tv(this); // a TV: the sections are the list on the left
         tabs.removeAllViews();
         float d = getResources().getDisplayMetrics().density;
         for (int i = 0; i < TAB_NAMES.length; i++) {
@@ -1181,11 +1118,19 @@ public class MainActivity extends Activity {
             t.setGravity(Gravity.CENTER);
             t.setPadding((int) ((big ? 18 : 13) * d), 0, (int) ((big ? 18 : 13) * d), 0);
             boolean on = i == tab;
-            t.setBackgroundResource(on ? R.drawable.tab_on : R.drawable.tab_off);
+            t.setBackgroundResource(on ? (rail ? R.drawable.rail_on : R.drawable.tab_on) : rail ? R.drawable.rail_item : R.drawable.tab_off);
             t.setTextColor(on ? 0xFFFFFFFF : getColor(R.color.text));
             Ui.face(t, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) ((tvGrid() ? 42 : big ? 48 : 40) * d));
             lp.setMarginEnd((int) ((big ? 8 : 6) * d));
+            if (rail) {
+                t.setTextSize(18);
+                t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                t.setPadding((int) (16 * d), (int) (7 * d), (int) (12 * d), (int) (9 * d));
+                t.setFocusable(true);
+                lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.bottomMargin = (int) (4 * d);
+            }
             final int idx = i;
             t.setOnClickListener(v -> {
                 if (TAB_CATS[idx] == ARCHIVE) { openArchive(); return; }
@@ -1197,6 +1142,7 @@ public class MainActivity extends Activity {
             });
             tabs.addView(t, lp);
         }
+        if (hadFocus && tabs.getChildAt(tab) != null) tabs.getChildAt(tab).requestFocus(); // (the remote stays on the list)
         // keep the chosen tab in view (the first two always fit, so show the row from its start for them)
         tabs.post(() -> {
             View sel = tabs.getChildAt(tab);
@@ -1536,63 +1482,48 @@ public class MainActivity extends Activity {
     /** TV: a card's picture height (dp), so a whole row of cards fits on the screen. */
     private static final int TV_PIC = 118;
 
-    /** TV: the card's buttons made small enough for a quarter of the screen (ਪੂਰੀ ਖ਼ਬਰ takes what is left). */
+    /** TV: no buttons on the card; the remote lands on the whole card (a bright frame) and OK opens it. */
     private void tvCardButtons(View v) {
         float d = getResources().getDisplayMetrics().density;
-        for (int id : new int[]{R.id.like, R.id.dislike, R.id.play}) {
-            View b = v.findViewById(id);
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
-            lp.width = (int) (38 * d); lp.height = (int) (38 * d); lp.setMarginStart((int) (4 * d));
-            b.setLayoutParams(lp);
-        }
-        TextView read = v.findViewById(R.id.read);
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) read.getLayoutParams();
-        lp.width = 0; lp.weight = 1; lp.height = (int) (38 * d); lp.setMarginStart((int) (6 * d));
-        read.setLayoutParams(lp);
-        read.setPadding((int) (6 * d), 0, (int) (6 * d), 0);
-        read.setTextSize(14);
-        read.setSingleLine(true);
-        read.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        View bar = (View) read.getParent();
-        bar.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (10 * d));
+        ((View) v.findViewById(R.id.read).getParent()).setVisibility(View.GONE);
+        v.findViewById(R.id.card).setFocusable(true);
         for (int id : new int[]{R.id.headline, R.id.summary, R.id.meta}) {
             View t = v.findViewById(id);
-            t.setPadding((int) (12 * d), t.getPaddingTop() * 2 / 3, (int) (12 * d), t.getPaddingBottom());
+            t.setPadding((int) (12 * d), t.getPaddingTop() * 2 / 3, (int) (12 * d), id == R.id.meta ? (int) (12 * d) : t.getPaddingBottom());
         }
     }
 
     /**
-     * TV: the name, the controls and the tabs in one thin bar at the top (three bars took a third of the screen).
+     * TV: no bars on top; on the left a list, as on the TV home: ਘਰ, the sections, Aa, live TV and settings.
      */
     private void tvTop() {
         float d = getResources().getDisplayMetrics().density;
-        View title = findViewById(R.id.title);
-        ViewGroup titleBox = (ViewGroup) title.getParent(), row1 = (ViewGroup) titleBox.getParent();
-        ViewGroup row2 = (ViewGroup) findViewById(R.id.settings).getParent();
-        View hsv = (View) findViewById(R.id.tabs).getParent();
-        View lang = findViewById(R.id.langButton);
-        row1.getChildAt(0).setVisibility(View.GONE); // the app's mark
-        titleBox.setVisibility(View.GONE);           // the name (the counter with it)
-        ((ViewGroup) hsv.getParent()).removeView(hsv);
-        row1.addView(hsv, 0, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        int at = row1.indexOfChild(lang);
-        List<View> moved = new ArrayList<>();
-        for (int i = 0; i < row2.getChildCount(); i++) moved.add(row2.getChildAt(i));
-        row2.removeAllViews();
-        row2.setVisibility(View.GONE);
-        boolean first = true;
-        for (View c : moved) {
-            if (!(c instanceof TextView) && !(c instanceof ImageView)) continue; // the stretchy gap
-            if (c instanceof TextView && c.getId() == View.NO_ID) continue;   // the names ("ਅੱਖਰ", "ਰਫ਼ਤਾਰ")
-            if (c.getId() == R.id.speedLabel) ((TextView) c).setTextSize(12); // (kept: it shows the speed)
-            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) c.getLayoutParams();
-            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(lp.width, lp.height);
-            nl.setMarginStart((int) ((first ? 12 : c.getId() == R.id.speedLabel ? 14 : 6) * d));
-            first = false;
-            row1.addView(c, at++, nl);
-        }
-        row1.setPadding(row1.getPaddingLeft(), (int) (4 * d), row1.getPaddingRight(), (int) (6 * d));
-        findViewById(R.id.tabs).setPadding(0, 0, (int) (8 * d), 0);
+        View content = (View) findViewById(R.id.pull).getParent();
+        ViewGroup root = (ViewGroup) content.getParent();
+        for (int i = 0; i < root.getChildCount(); i++) if (root.getChildAt(i) != content && root.getChildAt(i).getId() != R.id.mini)
+            root.getChildAt(i).setVisibility(View.GONE); // the two bars, the tabs' row and the line under them
+        LinearLayout tabsL = findViewById(R.id.tabs);
+        ((ViewGroup) tabsL.getParent()).removeView(tabsL);
+        tabsL.setOrientation(LinearLayout.VERTICAL);
+        tabsL.setPadding(0, 0, 0, 0);
+        LinearLayout rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setPadding((int) (32 * d), (int) (27 * d), (int) (14 * d), (int) (27 * d));
+        rail.addView(Ui.railItem(this, Ui.L("ਘਰ"), false, v -> startActivity(new Intent(this, TvHomeActivity.class))));
+        rail.addView(tabsL);
+        rail.addView(Ui.railItem(this, "Aa  " + Ui.L("ਅੱਖਰ ਤੇ ਆਵਾਜ਼"), false,
+                v -> Ui.aaPanel(this, this::changeSize, this::changeSpeed, this::rateText)));
+        if (!BuildConfig.SAFE) rail.addView(Ui.railItem(this, Ui.L("📺 ਲਾਈਵ ਟੀਵੀ"), false, v -> openTv()));
+        rail.addView(Ui.railItem(this, Ui.L("ਸੈਟਿੰਗਾਂ"), false, v -> SettingsDialog.show(this)));
+        android.widget.ScrollView rs = new android.widget.ScrollView(this);
+        rs.setBackgroundColor(getColor(R.color.bar));
+        rs.addView(rail);
+        int at = root.indexOfChild(content);
+        root.removeView(content);
+        LinearLayout mid = new LinearLayout(this);
+        mid.addView(rs, new LinearLayout.LayoutParams((int) (230 * d), ViewGroup.LayoutParams.MATCH_PARENT));
+        mid.addView(content, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        root.addView(mid, at, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
     }
 
     /** A tablet held sideways (or a TV): two cards side by side, the same height, with an even gap. */
@@ -1776,6 +1707,7 @@ public class MainActivity extends Activity {
             v = getLayoutInflater().inflate(cardLayout(), parent, false);
             v.findViewById(R.id.card).setClipToOutline(true);
             if (tvGrid()) tvCardButtons(v);
+            else calmCard(v);
         }
         Debates.Ep e = r.e;
         TextView h = v.findViewById(R.id.headline), s = v.findViewById(R.id.summary), m = v.findViewById(R.id.meta);
@@ -1786,19 +1718,25 @@ public class MainActivity extends Activity {
         s.setVisibility(View.VISIBLE);
         ((TextView) v.findViewById(R.id.badge)).setText(e.show.channel);
         String g = e.show.group();
-        m.setText(Ui.ago(e.time) + (e.views > 0 ? "  ·  " + views(e.views) : "") + "  ·  " + e.show.lang
+        boolean seen = Ui.isRead(this, r.n.id);
+        Ui.icons(m, Ui.ago(e.time) + (e.views > 0 ? "  ·  " + views(e.views) : "") + "  ·  " + e.show.lang
                 + (g.isEmpty() ? "" : "  ·  " + Debates.label(g))
-                + (Likes.forYou(r.n) ? Ui.L("  ·  ਤੁਹਾਡੀ ਪਸੰਦ") : ""));
+                + (Likes.forYou(r.n) ? Ui.L("  ·  ਤੁਹਾਡੀ ਪਸੰਦ") : "")
+                + (seen && !tvGrid() ? "  ·  " + Ui.L("✓ ਵੇਖ ਲਈ") : ""));
         m.setTextSize((tvGrid() ? 13 : 15) * scale);
         View box = v.findViewById(R.id.imageBox);
         box.setVisibility(View.VISIBLE);
         ViewGroup.LayoutParams lp = box.getLayoutParams();
-        int want = (int) (getResources().getDisplayMetrics().density * (tvGrid() ? TV_PIC : narrowPhone() ? 115 : scale > 1.3f ? 140 : 170));
+        int want = (int) (getResources().getDisplayMetrics().density * (tvGrid() ? TV_PIC : narrowPhone() ? 100 : scale > 1.3f ? 120 : 140));
         if ((!tabletCards() || tvGrid()) && lp.height != want) { lp.height = want; box.setLayoutParams(lp); }
         ImageView img = v.findViewById(R.id.image);
         ImageLoader.get(this).load(img, e.thumb(), () -> img.setImageDrawable(null));
-        boolean seen = Ui.isRead(this, r.n.id);
-        v.findViewById(R.id.card).setBackgroundResource(seen ? R.drawable.card_bg_read : R.drawable.card_bg);
+        if (!tvGrid()) { // phones and tablets: watched ones fade, as read stories do
+            v.findViewById(R.id.card).setAlpha(Likes.vote(this, r.n.id) < 0 ? 0.45f : seen ? 0.6f : 1f);
+            seen = false;
+        }
+        v.findViewById(R.id.card).setBackgroundResource(tvGrid() ? (seen ? R.drawable.card_tv_read : R.drawable.card_tv)
+                : seen ? R.drawable.card_bg_read : R.drawable.card_bg);
         TextView mark = v.findViewById(R.id.readMark);
         mark.setVisibility(seen ? View.VISIBLE : View.GONE);
         if (seen) Ui.icons(mark, Ui.L("✓ ਵੇਖ ਲਈ"));
@@ -1807,7 +1745,7 @@ public class MainActivity extends Activity {
         Ui.icons(read, Ui.L("▶ ਵੇਖੋ"));
         read.setOnClickListener(x -> openDebate(r));
         v.findViewById(R.id.card).setOnClickListener(x -> openDebate(r));
-        thumbs(v, r.n, false);
+        if (tvGrid()) thumbs(v, r.n, false);
         return v;
     }
 
@@ -2144,7 +2082,8 @@ public class MainActivity extends Activity {
 
             // stories already opened: greyed out with a tick, but kept in the list
             // text stays fully readable; only a light tint and the green mark show it was read
-            v.findViewById(R.id.card).setBackgroundResource(read ? R.drawable.card_bg_read : R.drawable.card_bg);
+            v.findViewById(R.id.card).setBackgroundResource(tvGrid() ? (read ? R.drawable.card_tv_read : R.drawable.card_tv)
+                    : read ? R.drawable.card_bg_read : R.drawable.card_bg);
             h.setTextColor(getColor(R.color.text));
             s.setTextColor(getColor(R.color.text2));
             img.setAlpha(read ? 0.85f : 1f);

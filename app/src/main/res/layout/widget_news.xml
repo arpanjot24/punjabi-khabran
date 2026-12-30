@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the home-screen widget (NewsWidget) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/listen_card"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:id="@+id/w_head"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/w_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:text="@string/title_name"
+            android:textColor="#FFFFFFFF"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/w_play"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ"
+            android:src="@drawable/listen_play" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/w1" style="@style/WidgetLine" />
+    <TextView android:id="@+id/w2" style="@style/WidgetLine" />
+    <TextView android:id="@+id/w3" style="@style/WidgetLine" />
+</LinearLayout>

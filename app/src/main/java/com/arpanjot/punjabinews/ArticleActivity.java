@@ -102,8 +102,8 @@ public class ArticleActivity extends Activity {
 
         findViewById(R.id.back).setOnClickListener(v -> finish());
         Ui.icons(listen, getString(R.string.listen));
-        findViewById(R.id.smaller).setOnClickListener(v -> { if (Ui.stepScale(this, -1)) applySize(); });
-        findViewById(R.id.bigger).setOnClickListener(v -> { if (Ui.stepScale(this, 1)) applySize(); });
+        findViewById(R.id.aaButton).setOnClickListener(v -> Ui.aaPanel(this,
+                step -> { if (Ui.stepScale(this, step)) applySize(); }, this::changeRate, this::rateText));
         findViewById(R.id.open).setOnClickListener(v -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(item.link))); } catch (Exception ignored) { }
         });
@@ -384,10 +384,10 @@ public class ArticleActivity extends Activity {
         return Math.max(0, Math.min(RATES.length - 1, i));
     }
 
-    private void showSpeed() {
-        float r = RATES[rateIndex()];
-        String num = String.format(Locale.ROOT, "%.2f", r).replaceAll("0+$", "").replaceAll("\\.$", "");
-        speed.setText(Ui.L("ਰਫ਼ਤਾਰ\n") + num + "x");
+    private void showSpeed() { speed.setText(Ui.L("ਰਫ਼ਤਾਰ\n") + rateText()); }
+
+    private String rateText() {
+        return String.format(Locale.ROOT, "%.2f", RATES[rateIndex()]).replaceAll("0+$", "").replaceAll("\\.$", "") + "x";
     }
 
     /** Slower / faster; takes effect at once, even in the middle of a story. */

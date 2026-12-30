@@ -99,6 +99,138 @@ final class Ui {
         return true;
     }
 
+    /** TV: one item of the section list on the left (saffron when it is the section shown; framed under the remote). */
+    static android.widget.TextView railItem(android.app.Activity a, String text, boolean on, android.view.View.OnClickListener click) {
+        float d = a.getResources().getDisplayMetrics().density;
+        android.widget.TextView t = new android.widget.TextView(a);
+        icons(t, text);
+        t.setTextSize(18);
+        t.setTextColor(on ? 0xFFFFFFFF : a.getColor(R.color.text));
+        face(t, android.graphics.Typeface.BOLD);
+        t.setBackgroundResource(on ? R.drawable.rail_on : R.drawable.rail_item);
+        t.setPadding((int) (16 * d), (int) (7 * d), (int) (12 * d), (int) (9 * d));
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = (int) (4 * d);
+        t.setLayoutParams(lp);
+        t.setFocusable(true);
+        t.setClickable(true);
+        t.setOnClickListener(click);
+        return t;
+    }
+
+    /** Once, after the new look came: where things are now (a TV: its own words), in big letters. */
+    static void newLookTip(android.app.Activity a) {
+        if (prefs(a).getBoolean("tipNewLook", false)) return;
+        prefs(a).edit().putBoolean("tipNewLook", true).apply();
+        String msg = tv(a)
+                ? L("• ਖੱਬੇ ਪਾਸੇ ਦੀ ਸੂਚੀ: ਸਾਰੇ ਹਿੱਸੇ, ਅੱਖਰਾਂ ਦਾ ਆਕਾਰ (Aa) ਤੇ ਸੈਟਿੰਗਾਂ। ਰਿਮੋਟ ਦਾ ← ਬਟਨ ਉੱਥੇ ਲੈ ਜਾਂਦਾ ਹੈ।\n\n• ਰਿਮੋਟ ਦਾ ▶⏸ ਬਟਨ ਖ਼ਬਰਨਾਮਾ ਸ਼ੁਰੂ ਕਰਦਾ ਹੈ।\n\n• ਪਿੱਛੇ ਵਾਲਾ ਬਟਨ ਪਹਿਲਾਂ ਖੱਬੀ ਸੂਚੀ ਤੇ ਲੈ ਜਾਂਦਾ ਹੈ।")
+                : L("• Aa: ਅੱਖਰ ਵੱਡੇ-ਛੋਟੇ, ਪੜ੍ਹਨ ਦੀ ਰਫ਼ਤਾਰ ਤੇ ਭਾਸ਼ਾ।\n\n• ⋮: ਲਾਈਵ ਟੀਵੀ ਤੇ ਸੈਟਿੰਗਾਂ।\n\n• ਉੱਪਰ ਵੱਡਾ ਕਾਰਡ: ਅੱਜ ਦਾ ਖ਼ਬਰਨਾਮਾ ਸੁਣੋ।\n\n• 👍 👎: ਪੂਰੀ ਖ਼ਬਰ ਖੋਲ੍ਹ ਕੇ, ਸੁਣੋ ਵਾਲੇ ਬਟਨ ਦੇ ਹੇਠਾਂ।");
+        android.app.AlertDialog d = new android.app.AlertDialog.Builder(a)
+                .setTitle(L("ਐਪ ਦਾ ਨਵਾਂ ਰੂਪ"))
+                .setMessage(msg)
+                .setPositiveButton(L("ਠੀਕ ਹੈ"), null)
+                .show();
+        android.widget.TextView m = d.findViewById(android.R.id.message);
+        if (m != null) { m.setTextSize(19); m.setLineSpacing(0, 1.15f); }
+    }
+
+    // ---------------------------------------------------------------- the Aa panel (news list and story page)
+
+    /** The Aa panel at the bottom: letter size (with a preview), reading speed and language. */
+    static void aaPanel(android.app.Activity a, java.util.function.IntConsumer size, java.util.function.IntConsumer speed,
+                        java.util.function.Supplier<String> rateText) {
+        float d = a.getResources().getDisplayMetrics().density;
+        android.app.Dialog dlg = new android.app.Dialog(a);
+        android.widget.LinearLayout box = new android.widget.LinearLayout(a);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.card_bg);
+        int p = (int) (18 * d);
+        box.setPadding(p, p, p, p);
+
+        android.widget.TextView title = text(a, L("ਅੱਖਰ ਤੇ ਆਵਾਜ਼"), 20, true);
+        box.addView(title);
+        android.widget.TextView prev = text(a, L("ਖ਼ਬਰਾਂ ਇਸ ਆਕਾਰ ਦੇ ਅੱਖਰਾਂ ਵਿੱਚ ਦਿਸਣਗੀਆਂ"), 22 * scale(a), true);
+        prev.setBackgroundColor(a.getColor(R.color.bg));
+        prev.setPadding(p * 2 / 3, p / 2, p * 2 / 3, p * 2 / 3);
+        android.widget.LinearLayout.LayoutParams pl = new android.widget.LinearLayout.LayoutParams(-1, -2);
+        pl.setMargins(0, p / 2, 0, p);
+        box.addView(prev, pl);
+
+        android.widget.TextView dots = text(a, "", 18, true), rate = text(a, rateText.get(), 18, true);
+        dots.setTextColor(a.getColor(R.color.accent));
+        Runnable sizeShown = () -> {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < SCALES.length; i++) b.append(i <= scaleIndex(a) ? "●" : "○");
+            dots.setText(b);
+            prev.setTextSize(22 * scale(a));
+        };
+        sizeShown.run();
+        box.addView(aaRow(a, L("ਅੱਖਰ"), a.getString(R.string.smaller), dots, a.getString(R.string.bigger),
+                () -> { size.accept(-1); sizeShown.run(); }, () -> { size.accept(1); sizeShown.run(); }));
+        box.addView(aaRow(a, L("ਰਫ਼ਤਾਰ"), "−", rate, "+",
+                () -> { speed.accept(-1); rate.setText(rateText.get()); }, () -> { speed.accept(1); rate.setText(rateText.get()); }));
+
+        android.widget.LinearLayout langs = aaRow(a, L("ਭਾਸ਼ਾ"), null, null, null, null, null);
+        for (boolean english : new boolean[]{false, true}) {
+            android.widget.TextView b = text(a, english ? "English" : "ਪੰਜਾਬੀ", 17, true);
+            b.setGravity(android.view.Gravity.CENTER);
+            boolean on = english == Ui.en;
+            b.setBackgroundResource(on ? R.drawable.tab_on : R.drawable.btn_outline);
+            if (on) b.setTextColor(0xFFFFFFFF);
+            b.setOnClickListener(v -> {
+                if (english == Ui.en) return;
+                android.widget.Toast.makeText(a, english ? "Switching to English…" : "ਪੰਜਾਬੀ…", android.widget.Toast.LENGTH_SHORT).show();
+                v.postDelayed(() -> setLang(a, english), 350);
+            });
+            android.widget.LinearLayout.LayoutParams bl = new android.widget.LinearLayout.LayoutParams(0, (int) (48 * d), 1);
+            bl.setMarginStart((int) (8 * d));
+            langs.addView(b, bl);
+        }
+        box.addView(langs);
+
+        dlg.setContentView(box);
+        android.view.Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            w.setGravity(android.view.Gravity.BOTTOM);
+            w.setLayout(Math.min(a.getResources().getDisplayMetrics().widthPixels, (int) (520 * d)), android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dlg.show();
+    }
+
+    /** One row of the Aa panel: its name, then − value + (or nothing, for the caller to fill). */
+    private static android.widget.LinearLayout aaRow(android.app.Activity a, String name, String minus, android.widget.TextView value, String plus, Runnable less, Runnable moreR) {
+        float d = a.getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout row = new android.widget.LinearLayout(a);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(0, (int) (6 * d), 0, (int) (6 * d));
+        android.widget.TextView n = text(a, name, 17, false);
+        row.addView(n, new android.widget.LinearLayout.LayoutParams((int) (84 * d), -2));
+        if (minus == null) return row;
+        row.addView(aaBtn(a, minus, less), new android.widget.LinearLayout.LayoutParams((int) (56 * d), (int) (48 * d)));
+        value.setGravity(android.view.Gravity.CENTER);
+        row.addView(value, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(aaBtn(a, plus, moreR), new android.widget.LinearLayout.LayoutParams((int) (56 * d), (int) (48 * d)));
+        return row;
+    }
+
+    private static android.widget.TextView aaBtn(android.app.Activity a, String label, Runnable r) {
+        android.widget.TextView b = text(a, label, 20, true);
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setBackgroundResource(R.drawable.btn_outline);
+        b.setOnClickListener(v -> r.run());
+        return b;
+    }
+
+    private static android.widget.TextView text(android.app.Activity a, String s, float sp, boolean bold) {
+        android.widget.TextView t = new android.widget.TextView(a);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(a.getColor(R.color.text));
+        face(t, bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        return t;
+    }
+
     // ---------------------------------------------------------------- typeface and icons
 
     private static android.graphics.Typeface regular, bold;

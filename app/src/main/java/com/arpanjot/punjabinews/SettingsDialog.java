@@ -69,6 +69,22 @@ final class SettingsDialog {
             if (!al) Ui.askNotifications(a);
         }));
 
+        if (!Ui.tv(a)) { // the morning ਖ਼ਬਰਨਾਮਾ: a notification at the chosen hour
+            int mh = Morning.hour(a);
+            box.addView(choice(a, (mh >= 0 ? "✓ " : "  ") + Ui.L("ਸਵੇਰ ਦਾ ਖ਼ਬਰਨਾਮਾ"),
+                    mh >= 0 ? (Ui.en ? "Every morning at " + mh + " am, one tap to listen" : "ਹਰ ਰੋਜ਼ ਸਵੇਰੇ " + mh + " ਵਜੇ, ਇੱਕ ਦਬਾਅ ਨਾਲ ਸੁਣੋ") : Ui.L("ਬੰਦ · ਚੁਣੋ ਕਿਸ ਵੇਲੇ ਯਾਦ ਕਰਾਈਏ"), mh >= 0, v -> {
+                dlg[0].dismiss();
+                String[] names = new String[Morning.HOURS.length];
+                for (int k = 0; k < names.length; k++)
+                    names[k] = Morning.HOURS[k] < 0 ? Ui.L("ਬੰਦ") : (Ui.en ? Morning.HOURS[k] + " am" : "ਸਵੇਰੇ " + Morning.HOURS[k] + " ਵਜੇ");
+                new android.app.AlertDialog.Builder(a).setTitle(Ui.L("ਸਵੇਰ ਦਾ ਖ਼ਬਰਨਾਮਾ"))
+                        .setItems(names, (x, k) -> {
+                            Morning.setHour(a, Morning.HOURS[k]);
+                            if (Morning.HOURS[k] >= 0) Ui.askNotifications(a);
+                        }).show();
+            }));
+        }
+
         box.addView(heading(a, Ui.L("ਐਪ")));
         box.addView(choice(a, Ui.L("ਐਪ ਸਾਂਝੀ ਕਰੋ"), Ui.L("WhatsApp ਜਾਂ ਕਿਸੇ ਹੋਰ ਤਰੀਕੇ ਨਾਲ ਦੂਜਿਆਂ ਨੂੰ ਭੇਜੋ"), false, v -> {
             dlg[0].dismiss();

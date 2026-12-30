@@ -51,6 +51,21 @@
         <activity android:name=".ArticleActivity" android:exported="false" />
         <receiver android:name=".Updater$Done" android:exported="false" />
 
+        <!-- the home-screen widget: today's top headlines and ▶ for the ਖ਼ਬਰਨਾਮਾ -->
+        <receiver android:name=".NewsWidget" android:exported="true" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/news_widget" />
+        </receiver>
+
+        <!-- the morning ਖ਼ਬਰਨਾਮਾ: a notification at the chosen hour (set again after a restart) -->
+        <receiver android:name=".Morning" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".GemmaDownload"
             android:exported="false"

@@ -27,6 +27,7 @@ public class NewsRefresh extends JobService {
     @Override public boolean onStartJob(JobParameters p) {
         new Thread(() -> {
             try { NewsRepository.get(getApplicationContext()).refresh(); } catch (Throwable t) { Ui.log("PNRefreshJob", "failed: " + t); }
+            try { NewsWidget.update(getApplicationContext()); } catch (Throwable t) { Ui.log("PNWidget", "failed: " + t); }
             jobFinished(p, false);
         }, "news-refresh").start();
         return true;

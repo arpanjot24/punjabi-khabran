@@ -33,18 +33,13 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
+        <!-- Aa: letter size, reading speed and language (the same panel as on the news list) -->
         <TextView
-            android:id="@+id/smaller"
+            android:id="@+id/aaButton"
             style="@style/FontBtn"
-            android:text="@string/smaller"
-            android:textSize="18sp" />
-
-        <TextView
-            android:id="@+id/bigger"
-            style="@style/FontBtn"
-            android:layout_marginStart="10dp"
-            android:text="@string/bigger"
-            android:textSize="24sp" />
+            android:contentDescription="ਅੱਖਰ ਤੇ ਆਵਾਜ਼"
+            android:text="Aa"
+            android:textSize="20sp" />
     </LinearLayout>
 
     <View
