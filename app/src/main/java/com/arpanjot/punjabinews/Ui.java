@@ -387,11 +387,16 @@ final class Ui {
         return c.getTimeInMillis();
     }
 
+    /** "ਮੰਗਲਵਾਰ, 10 ਨਵੰਬਰ" (in English mode "Tuesday, 10 November"). */
+    static String date(long t) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(t);
+        return L(DAYS[c.get(Calendar.DAY_OF_WEEK) - 1]) + ", " + c.get(Calendar.DAY_OF_MONTH) + " " + L(MONTHS[c.get(Calendar.MONTH)]);
+    }
+
     /** Heading for a day: L("ਅੱਜ · ਮੰਗਲਵਾਰ, 10 ਨਵੰਬਰ"). */
     static String dayLabel(long dayStart) {
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(dayStart);
-        String date = L(DAYS[c.get(Calendar.DAY_OF_WEEK) - 1]) + ", " + c.get(Calendar.DAY_OF_MONTH) + " " + L(MONTHS[c.get(Calendar.MONTH)]);
+        String date = date(dayStart);
         long today = dayStart(System.currentTimeMillis());
         if (dayStart >= today) return L("ਅੱਜ · ") + date;
         if (dayStart >= today - 86400000L - 3600000L) return L("ਕੱਲ੍ਹ · ") + date;

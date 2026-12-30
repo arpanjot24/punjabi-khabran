@@ -47,6 +47,8 @@
                 android:id="@+id/counter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:textColor="@color/accent"
                 android:textSize="17sp"
                 android:textStyle="bold"
@@ -64,6 +66,29 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:textSize="16sp" />
+
+        <!-- phones and tablets: Aa (letter size, speed, language) and ⋮ (live TV, settings) in place of the second row -->
+        <TextView
+            android:id="@+id/aaButton"
+            style="@style/CtlBtn"
+            android:layout_width="48dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="ਅੱਖਰ ਤੇ ਆਵਾਜ਼"
+            android:text="Aa"
+            android:textSize="18sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/moreButton"
+            style="@style/CtlBtn"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="ਹੋਰ"
+            android:text="⋮"
+            android:textSize="24sp"
+            android:visibility="gone" />
 
     </LinearLayout>
 

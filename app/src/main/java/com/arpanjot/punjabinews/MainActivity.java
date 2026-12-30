@@ -278,7 +278,7 @@ public class MainActivity extends Activity {
         TextView tvb = findViewById(R.id.tvButton);
         if (BuildConfig.SAFE) tvb.setVisibility(View.GONE);
         else { Ui.icons(tvb, tabletCards() ? Ui.L("📺 ਟੀਵੀ") : "📺"); tvb.setOnClickListener(v -> openTv()); }
-        if (!tabletCards()) compactTop();
+        if (!Ui.tv(this)) slimTop();
         findViewById(R.id.slowerAll).setOnClickListener(v -> changeSpeed(-1));
         findViewById(R.id.fasterAll).setOnClickListener(v -> changeSpeed(1));
         showSpeed();
@@ -1015,9 +1015,123 @@ public class MainActivity extends Activity {
     }
 
     /** Ui.L("ਰਫ਼ਤਾਰ") over the speed now ("0.9x"). */
-    private void showSpeed() {
-        String r = String.format(java.util.Locale.ROOT, "%.2f", speaker.rate()).replaceAll("0+$", "").replaceAll("\\.$", "");
-        ((TextView) findViewById(R.id.speedLabel)).setText(Ui.L("ਰਫ਼ਤਾਰ\n") + r + "x");
+    private void showSpeed() { ((TextView) findViewById(R.id.speedLabel)).setText(Ui.L("ਰਫ਼ਤਾਰ\n") + rateText()); }
+
+    private String rateText() {
+        return String.format(java.util.Locale.ROOT, "%.2f", speaker.rate()).replaceAll("0+$", "").replaceAll("\\.$", "") + "x";
+    }
+
+    /** Phones and tablets: one slim bar; the second row's controls and the language move into the Aa panel. */
+    private void slimTop() {
+        ((View) findViewById(R.id.settings).getParent()).setVisibility(View.GONE); // the second row
+        findViewById(R.id.langButton).setVisibility(View.GONE);
+        View aa = findViewById(R.id.aaButton), more = findViewById(R.id.moreButton);
+        aa.setVisibility(View.VISIBLE);
+        more.setVisibility(View.VISIBLE);
+        aa.setOnClickListener(v -> aaPanel());
+        more.setOnClickListener(v -> {
+            android.widget.PopupMenu m = new android.widget.PopupMenu(this, v);
+            if (!BuildConfig.SAFE) m.getMenu().add(0, 1, 0, Ui.L("ਲਾਈਵ ਟੀਵੀ"));
+            m.getMenu().add(0, 2, 0, Ui.L("ਸੈਟਿੰਗਾਂ"));
+            m.setOnMenuItemClickListener(i -> { if (i.getItemId() == 1) openTv(); else SettingsDialog.show(this); return true; });
+            m.show();
+        });
+        counter.setVisibility(View.VISIBLE); // (the date, and the stories left)
+        onScrolled(0, 0);
+    }
+
+    /** The Aa panel at the bottom: letter size (with a preview), reading speed and language. */
+    private void aaPanel() {
+        float d = getResources().getDisplayMetrics().density;
+        android.app.Dialog dlg = new android.app.Dialog(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.card_bg);
+        int p = (int) (18 * d);
+        box.setPadding(p, p, p, p);
+
+        TextView title = text(Ui.L("ਅੱਖਰ ਤੇ ਆਵਾਜ਼"), 20, true);
+        box.addView(title);
+        TextView prev = text(Ui.L("ਖ਼ਬਰਾਂ ਇਸ ਆਕਾਰ ਦੇ ਅੱਖਰਾਂ ਵਿੱਚ ਦਿਸਣਗੀਆਂ"), 22 * scale, true);
+        prev.setBackgroundColor(getColor(R.color.bg));
+        prev.setPadding(p * 2 / 3, p / 2, p * 2 / 3, p * 2 / 3);
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+        pl.setMargins(0, p / 2, 0, p);
+        box.addView(prev, pl);
+
+        TextView size = text("", 18, true), rate = text(rateText(), 18, true);
+        size.setTextColor(getColor(R.color.accent));
+        Runnable sizeShown = () -> {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < Ui.SCALES.length; i++) b.append(i <= Ui.scaleIndex(this) ? "●" : "○");
+            size.setText(b);
+            prev.setTextSize(22 * scale);
+        };
+        sizeShown.run();
+        box.addView(aaRow(Ui.L("ਅੱਖਰ"), getString(R.string.smaller), size, getString(R.string.bigger),
+                () -> { changeSize(-1); sizeShown.run(); }, () -> { changeSize(1); sizeShown.run(); }));
+        box.addView(aaRow(Ui.L("ਰਫ਼ਤਾਰ"), "−", rate, "+",
+                () -> { changeSpeed(-1); rate.setText(rateText()); }, () -> { changeSpeed(1); rate.setText(rateText()); }));
+
+        LinearLayout langs = aaRow(Ui.L("ਭਾਸ਼ਾ"), null, null, null, null, null);
+        for (boolean english : new boolean[]{false, true}) {
+            TextView b = text(english ? "English" : "ਪੰਜਾਬੀ", 17, true);
+            b.setGravity(Gravity.CENTER);
+            boolean on = english == Ui.en;
+            b.setBackgroundResource(on ? R.drawable.tab_on : R.drawable.btn_outline);
+            if (on) b.setTextColor(0xFFFFFFFF);
+            b.setOnClickListener(v -> {
+                if (english == Ui.en) return;
+                Toast.makeText(this, english ? "Switching to English…" : "ਪੰਜਾਬੀ…", Toast.LENGTH_SHORT).show();
+                v.postDelayed(() -> Ui.setLang(this, english), 350);
+            });
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, (int) (48 * d), 1);
+            bl.setMarginStart((int) (8 * d));
+            langs.addView(b, bl);
+        }
+        box.addView(langs);
+
+        dlg.setContentView(box);
+        android.view.Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels, (int) (520 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dlg.show();
+    }
+
+    /** One row of the Aa panel: its name, then − value + (or nothing, for the caller to fill). */
+    private LinearLayout aaRow(String name, String minus, TextView value, String plus, Runnable less, Runnable moreR) {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, (int) (6 * d), 0, (int) (6 * d));
+        TextView n = text(name, 17, false);
+        row.addView(n, new LinearLayout.LayoutParams((int) (84 * d), -2));
+        if (minus == null) return row;
+        row.addView(aaBtn(minus, less), new LinearLayout.LayoutParams((int) (56 * d), (int) (48 * d)));
+        value.setGravity(Gravity.CENTER);
+        row.addView(value, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(aaBtn(plus, moreR), new LinearLayout.LayoutParams((int) (56 * d), (int) (48 * d)));
+        return row;
+    }
+
+    private TextView aaBtn(String label, Runnable r) {
+        TextView b = text(label, 20, true);
+        b.setGravity(Gravity.CENTER);
+        b.setBackgroundResource(R.drawable.btn_outline);
+        b.setOnClickListener(v -> r.run());
+        return b;
+    }
+
+    private TextView text(String s, float sp, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(getColor(R.color.text));
+        Ui.face(t, bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        return t;
     }
 
     /** Redraws the list (a new AI summary is ready, a setting changed). */
@@ -1350,37 +1464,6 @@ public class MainActivity extends Activity {
 
     /** Tablets (7 inch and up): cards with the picture on the left and the text beside it. */
     private boolean tabletCards() { return Ui.tv(this) || getResources().getConfiguration().smallestScreenWidthDp >= 600; }
-
-    /** Phones (about 6 inch): the top row's buttons and names a size smaller, so all of it fits the width. */
-    private void compactTop() {
-        float d = getResources().getDisplayMetrics().density;
-        for (int id : new int[]{R.id.smaller, R.id.bigger, R.id.slowerAll, R.id.fasterAll, R.id.tvButton}) {
-            TextView b = findViewById(id);
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
-            lp.width = (int) (40 * d);
-            lp.height = (int) (38 * d);
-            if (lp.getMarginStart() > 0) lp.setMarginStart((int) (4 * d));
-            b.setLayoutParams(lp);
-            b.setPadding(0, 0, 0, 0);
-            b.setTextSize(id == R.id.smaller ? 14 : id == R.id.tvButton ? 16 : 18);
-        }
-        View gear = findViewById(R.id.settings);
-        ViewGroup.MarginLayoutParams g = (ViewGroup.MarginLayoutParams) gear.getLayoutParams();
-        g.width = g.height = (int) (38 * d);
-        g.setMarginStart((int) (4 * d));
-        gear.setLayoutParams(g);
-        gear.setPadding((int) (7 * d), (int) (7 * d), (int) (7 * d), (int) (7 * d));
-        ViewGroup row = (ViewGroup) gear.getParent();
-        row.setPadding((int) (10 * d), row.getPaddingTop(), (int) (6 * d), row.getPaddingBottom());
-        for (int i = 0; i < row.getChildCount(); i++) {
-            View c = row.getChildAt(i);
-            if (c instanceof TextView && c.getId() != R.id.smaller && c.getId() != R.id.bigger && c.getId() != R.id.slowerAll
-                    && c.getId() != R.id.fasterAll && c.getId() != R.id.tvButton) {
-                ((TextView) c).setTextSize(12); // the names Ui.L("ਅੱਖਰ"), Ui.L("ਰਫ਼ਤਾਰ")
-                ((ViewGroup.MarginLayoutParams) c.getLayoutParams()).setMarginEnd((int) (4 * d));
-            }
-        }
-    }
 
     /** A very narrow phone screen (a foldable's outer screen): smaller pictures, shorter cards. */
     private boolean narrowPhone() { return !tabletCards() && getResources().getConfiguration().screenWidthDp < 370; }
@@ -1807,15 +1890,21 @@ public class MainActivity extends Activity {
 
     /** Updates the "stories left" counter and fetches the text of the stories coming up. */
     private void onScrolled(int first, int visible) {
-        if (rows.isEmpty()) { counter.setVisibility(View.GONE); return; }
         int last = Math.min(rows.size() - 1, first + Math.max(0, visible - 1));
-        int left = storyCount - storyNo.get(Math.max(0, last));
-        if (left > 0) {
-            counter.setText(Ui.L("ਬਾਕੀ ") + left + (TAB_CATS[tab] == DEBATES ? (left == 1 ? Ui.L(" ਬਹਿਸ") : Ui.L(" ਬਹਿਸਾਂ")) : left == 1 ? Ui.L(" ਖ਼ਬਰ") : Ui.L(" ਖ਼ਬਰਾਂ")));
-            counter.setVisibility(View.VISIBLE);
-        } else {
-            counter.setVisibility(View.GONE);
+        int left = rows.isEmpty() ? 0 : storyCount - storyNo.get(Math.max(0, last));
+        SpannableStringBuilder c = new SpannableStringBuilder();
+        if (left > 0)
+            c.append(Ui.L("ਬਾਕੀ ") + left + (TAB_CATS[tab] == DEBATES ? (left == 1 ? Ui.L(" ਬਹਿਸ") : Ui.L(" ਬਹਿਸਾਂ")) : left == 1 ? Ui.L(" ਖ਼ਬਰ") : Ui.L(" ਖ਼ਬਰਾਂ")));
+        if (!Ui.tv(this)) { // phones and tablets: today's date after it (the TV hides this line)
+            if (left > 0) c.append("  ·  ");
+            int from = c.length();
+            c.append(Ui.date(System.currentTimeMillis()));
+            c.setSpan(new ForegroundColorSpan(getColor(R.color.meta)), from, c.length(), 0);
+            c.setSpan(new RelativeSizeSpan(0.85f), from, c.length(), 0);
         }
+        counter.setText(c);
+        counter.setVisibility(c.length() > 0 ? View.VISIBLE : View.GONE);
+        if (rows.isEmpty()) return;
         for (int i = first; i < rows.size() && i <= last + 6; i++) {
             for (NewsItem n : storiesIn(rows.get(i))) loadDetails(n);
         }

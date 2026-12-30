@@ -20,7 +20,9 @@ final class Lang {
         p("🗣 ਬਹਿਸਾਂ", "🗣 Debates", "📋 ਸੁਰਖ਼ੀਆਂ", "📋 Headlines", "⭐ ਅਹਿਮ", "⭐ Top", "ਲੇਖ", "Opinion",
           "🔬 ਵਿਗਿਆਨ", "🔬 Science", "ਮੁੱਖ ਖ਼ਬਰਾਂ", "Main news", "ਪੰਜਾਬ", "Punjab", "ਦੇਸ਼", "India", "ਦੁਨੀਆ", "World",
           "ਖੇਡਾਂ", "Sports", "📅 ਪੁਰਾਣੀਆਂ", "📅 Earlier", "📺 ਟੀਵੀ", "📺 TV", "ਅੱਖਰ", "Text", "ਰਫ਼ਤਾਰ", "Speed",
-          "ਰਫ਼ਤਾਰ\n", "Speed\n", "ਸੈਟਿੰਗਾਂ", "Settings");
+          "ਰਫ਼ਤਾਰ\n", "Speed\n", "ਸੈਟਿੰਗਾਂ", "Settings",
+          "ਅੱਖਰ ਤੇ ਆਵਾਜ਼", "Text and voice", "ਭਾਸ਼ਾ", "Language",
+          "ਖ਼ਬਰਾਂ ਇਸ ਆਕਾਰ ਦੇ ਅੱਖਰਾਂ ਵਿੱਚ ਦਿਸਣਗੀਆਂ", "The news will look this size");
         // ---- list
         p("🎁 ਮੁਫ਼ਤ ਸਹੂਲਤਾਂ ਦੇ ਐਲਾਨ", "🎁 Freebie announcements",
           "ਸਰਕਾਰਾਂ ਅਤੇ ਪਾਰਟੀਆਂ ਦੀਆਂ ਮੁਫ਼ਤ ਚੀਜ਼ਾਂ ਦੀਆਂ ਘੋਸ਼ਣਾਵਾਂ", "Free things promised by governments and parties",
