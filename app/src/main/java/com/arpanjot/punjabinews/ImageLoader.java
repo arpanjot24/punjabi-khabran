@@ -91,6 +91,19 @@ final class ImageLoader {
         });
     }
 
+    /** A story's picture as a small JPEG for the launcher, from the saved copy or the paper; null if there is none. Not on the main thread. */
+    byte[] jpeg(String url) {
+        try {
+            File f = fileFor(url);
+            Bitmap b = decode(f.exists() ? java.nio.file.Files.readAllBytes(f.toPath()) : Http.bytes(url, 5 * 1024 * 1024), 700);
+            if (b == null) return null;
+            if (b.getWidth() > 900) b = Bitmap.createScaledBitmap(b, 900, Math.max(1, b.getHeight() * 900 / b.getWidth()), true);
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.JPEG, 75, out);
+            return out.size() > 700_000 ? null : out.toByteArray(); // one answer to another app can hold about 1 MB
+        } catch (Exception | OutOfMemoryError e) { return null; }
+    }
+
     private static Bitmap decode(byte[] data, int targetWidth) {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;

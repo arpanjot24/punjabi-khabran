@@ -1,0 +1,29 @@
+# A push to the launcher branch: the family APK that shares its top stories with the launcher, signed and checked like a release.
+# It goes on a pre-release, which the app's update button never offers (it asks for the latest full release).
+name: launcher
+on:
+  push:
+    branches: [launcher]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - env:
+          FAMILY_KEYSTORE_B64: ${{ secrets.FAMILY_KEYSTORE_B64 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          echo "$FAMILY_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/family.keystore"
+          gradle assembleFamilyRelease -PfamilyKeystore="$RUNNER_TEMP/family.keystore" --no-daemon -q
+          rm -f "$RUNNER_TEMP/family.keystore"
+          cp app/build/outputs/apk/family/release/app-family-release.apk Khabran.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs Khabran.apk | tee certs.txt
+          grep -q "SHA-256 digest: 53359a67245a1c77517c3e8cfd3bb792b654b4c95f4ff483b3f22ac0c0382135" certs.txt
+          gh release create "launcher-$GITHUB_RUN_NUMBER" Khabran.apk --target "$GITHUB_SHA" --title "Launcher test $GITHUB_RUN_NUMBER" --notes "Test build that shares its top stories with the launcher." --prerelease --latest=false

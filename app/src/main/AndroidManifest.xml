@@ -19,6 +19,7 @@
 
     <!-- Needed on Android 11+ to find the phone's text-to-speech engine -->
     <queries>
+        <package android:name="com.judiprep.day" />
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
@@ -49,6 +50,8 @@
         </activity>
 
         <activity android:name=".ArticleActivity" android:exported="false" />
+        <!-- for the launcher only: Share checks who calls -->
+        <provider android:name=".Share" android:authorities="${applicationId}.share" android:exported="true" />
         <receiver android:name=".Updater$Done" android:exported="false" />
 
         <!-- the home-screen widget: today's top headlines and ▶ for the ਖ਼ਬਰਨਾਮਾ -->
