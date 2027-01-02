@@ -307,6 +307,7 @@ public class MainActivity extends Activity {
                 show();
                 openFromAlert(getIntent());
                 listenFromIntent(getIntent());
+                tabFromIntent(getIntent());
                 if (System.currentTimeMillis() - repo.lastFetch() > STALE_MS || cached.isEmpty()) refresh();
             });
             Importance.prepare(cached); // every story's checks, off the screen's thread
@@ -316,7 +317,8 @@ public class MainActivity extends Activity {
         NewsAlert.schedule(this); // news notifications, a few times a day
         NewsRefresh.schedule(this); // the news gathered in the background, so it is fresh on opening
         live = this;
-        if (b == null && Ui.tv(this) && Ui.langChosen(this)) startActivity(new Intent(this, TvHomeActivity.class)); // a TV: its own home screen
+        boolean fromTvHome = getIntent().hasExtra("tvPlay") || getIntent().hasExtra("tvTab"); // (sent by the TV home itself)
+        if (b == null && Ui.tv(this) && Ui.langChosen(this) && !fromTvHome) startActivity(new Intent(this, TvHomeActivity.class)); // a TV: its own home screen
         if (!Ui.langChosen(this)) Ui.askLang(this); // first start: ਪੰਜਾਬੀ or English?
         else {
             Updater.checkDaily(this); // a newer version on GitHub? a popup each time the app opens
@@ -973,14 +975,25 @@ public class MainActivity extends Activity {
     /** "am start … --ei play N" presses 🔊 on the N-th story of the open tab (for checking from a computer). */
     /** A news notification was tapped: open its story. */
     /** The widget's ▶ and the morning notification: the ਖ਼ਬਰਨਾਮਾ, once the voice and today's news are ready. */
+    /** Also the TV home's ▶ when this screen had been closed: extra "tvPlay" (short / deep / radio), then the player. */
     private void listenFromIntent(Intent i) {
-        if (i == null || !i.getBooleanExtra("listen", false)) return;
+        if (i == null) return;
+        String what = i.getStringExtra("tvPlay");
+        if (what == null && i.getBooleanExtra("listen", false)) what = "short";
+        if (what == null) return;
+        boolean thenNow = i.hasExtra("tvPlay");
         i.removeExtra("listen");
+        i.removeExtra("tvPlay");
+        if (what.equals("radio")) { tvPlay("radio"); if (thenNow) startActivity(new Intent(this, TvNowActivity.class)); return; }
+        final String w = what;
         Runnable[] tryNow = new Runnable[1];
         int[] left = {60}; // up to half a minute
         tryNow[0] = () -> {
             if (isFinishing() || playback.bulletin()) return;
-            if (speaker.isReady() && !all.isEmpty() && readyList == all) tvPlay("short");
+            if (speaker.isReady() && !all.isEmpty() && readyList == all) {
+                tvPlay(w);
+                if (thenNow) startActivity(new Intent(this, TvNowActivity.class));
+            }
             else if (left[0]-- > 0) main.postDelayed(tryNow[0], 500);
         };
         tryNow[0].run();
@@ -993,10 +1006,19 @@ public class MainActivity extends Activity {
         for (NewsItem n : repo.cached()) if (n.id.equals(id)) { open(n); return; }
     }
 
+    /** The TV home's section list when this screen had been closed: extra "tvTab". */
+    private void tabFromIntent(Intent i) {
+        if (i == null || !i.hasExtra("tvTab")) return;
+        int t = i.getIntExtra("tvTab", DEFAULT_TAB);
+        i.removeExtra("tvTab");
+        showTab(t);
+    }
+
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (i.hasExtra("openStory")) { openFromAlert(i); return; }
-        if (i.hasExtra("listen")) { listenFromIntent(i); return; }
+        if (i.hasExtra("listen") || i.hasExtra("tvPlay")) { listenFromIntent(i); return; }
+        if (i.hasExtra("tvTab")) { tabFromIntent(i); return; }
         if (!BuildConfig.DEBUG) return; // everything below is a hook for testing from a computer
         if (i.hasExtra("tab")) { // "--ei tab N" on a running app (testing)
             int t = Math.max(0, Math.min(TAB_NAMES.length - 1, i.getIntExtra("tab", DEFAULT_TAB)));
@@ -1511,7 +1533,8 @@ public class MainActivity extends Activity {
         LinearLayout rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.setPadding((int) (32 * d), (int) (27 * d), (int) (14 * d), (int) (27 * d));
-        rail.addView(Ui.railItem(this, Ui.L("ਘਰ"), false, v -> startActivity(new Intent(this, TvHomeActivity.class))));
+        rail.addView(Ui.railItem(this, Ui.L("ਘਰ"), false, v -> startActivity(new Intent(this, TvHomeActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))));
         rail.addView(tabsL);
         rail.addView(Ui.railItem(this, "Aa  " + Ui.L("ਅੱਖਰ ਤੇ ਆਵਾਜ਼"), false,
                 v -> Ui.aaPanel(this, this::changeSize, this::changeSpeed, this::rateText)));

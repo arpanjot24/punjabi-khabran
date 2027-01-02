@@ -25,7 +25,11 @@ public class TvHomeActivity extends Activity {
     private ScrollView scroll;
     private float d;
     private int gridW; // the width the grids fill
-    private boolean debatesLoading;
+    private boolean debatesLoading, newsLoading;
+    private List<NewsItem> news = new ArrayList<>(); // the day's top stories, for the 📋 row
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final long NEWS_EVERY = 15 * 60_000L; // a TV left on this screen: fresh news this often
+    private final Runnable newsTick = () -> loadNews(true);
     private final Runnable changed = () -> { if (!isFinishing()) build(); };
 
     @Override protected void attachBaseContext(android.content.Context b) { super.attachBaseContext(Ui.withLang(b)); }
@@ -78,8 +82,9 @@ public class TvHomeActivity extends Activity {
     /** A section from the list: the news screen on that tab. */
     private void openTab(int i) {
         MainActivity m = MainActivity.live;
-        finish();
         if (m != null && !m.isFinishing()) m.showTab(i);
+        else startActivity(new Intent(this, MainActivity.class).putExtra("tvTab", i)); // Android had closed it: open it on that tab
+        finish();
     }
 
     /** Back: first to the section list (from there, Back leaves as before). */
@@ -100,6 +105,7 @@ public class TvHomeActivity extends Activity {
         super.onResume();
         Playback.get(this).addListener(changed);
         build();
+        loadNews(false);
         if ((Debates.due(this) || Debates.discoverDue(this)) && !debatesLoading) { // fresh lists (in the background)
             debatesLoading = true;
             new Thread(() -> {
@@ -115,7 +121,38 @@ public class TvHomeActivity extends Activity {
         }
     }
 
-    @Override protected void onPause() { Playback.get(this).removeListener(changed); super.onPause(); }
+    @Override protected void onPause() {
+        Playback.get(this).removeListener(changed);
+        main.removeCallbacks(newsTick);
+        super.onPause();
+    }
+
+    /** The saved news at once; then fresh news from the papers when it is older than a quarter of an hour. */
+    private void loadNews(boolean tick) {
+        main.removeCallbacks(newsTick);
+        main.postDelayed(newsTick, NEWS_EVERY);
+        if (newsLoading) return;
+        newsLoading = true;
+        android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            NewsRepository repo = NewsRepository.get(app);
+            List<NewsItem> top = topOf(repo.cached());
+            runOnUiThread(() -> { if (!top.equals(news) && !isFinishing()) { news = top; build(); } });
+            if (tick || System.currentTimeMillis() - repo.lastFetch() > NEWS_EVERY) {
+                try {
+                    List<NewsItem> fresh = topOf(repo.refresh());
+                    runOnUiThread(() -> { if (!fresh.equals(news) && !isFinishing()) { news = fresh; build(); } });
+                } catch (Exception e) { Ui.log("PNTvHome", "refresh failed: " + e); } // the saved news stays
+            }
+            runOnUiThread(() -> newsLoading = false);
+        }, "tv-news").start();
+    }
+
+    private static List<NewsItem> topOf(List<NewsItem> all) {
+        Importance.prepare(all);
+        List<NewsItem> top = Importance.top(all);
+        return new ArrayList<>(top.subList(0, Math.min(8, top.size())));
+    }
 
     private void build() {
         View had = getCurrentFocus();
@@ -142,6 +179,13 @@ public class TvHomeActivity extends Activity {
             big.add(tile("air" + s.show, "🔴  " + s.channel, s.show + Ui.L(" · ਹੁਣ ਲਾਈਵ"), false, v -> liveShow(s)));
         }
         grid(null, big, 4, (int) (130 * d));
+
+        // ---- the day's top stories: one press opens the story
+        if (!news.isEmpty()) {
+            List<View> nt = new ArrayList<>();
+            for (NewsItem n : news) nt.add(newsTile(n));
+            grid(Ui.L("📋 ਅੱਜ ਦੀਆਂ ਮੁੱਖ ਖ਼ਬਰਾਂ"), nt, 4, 0);
+        }
 
         // ---- live channels
         List<View> tv = new ArrayList<>();
@@ -253,6 +297,48 @@ public class TvHomeActivity extends Activity {
         return t;
     }
 
+    /** A story: its picture, its headline, the paper and how long ago. */
+    private View newsTile(NewsItem n) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setBackgroundResource(R.drawable.tile_bg);
+        int p = (int) (8 * d);
+        t.setPadding(p, p, p, p);
+        if (n.image != null && !n.image.isEmpty()) {
+            ImageView pic = new ImageView(this);
+            pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            pic.setBackgroundColor(getColor(R.color.placeholder));
+            int w = gridW / 4 - (int) (30 * d);
+            t.addView(pic, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, w * 9 / 16));
+            ImageLoader.get(this).load(pic, n.image, null);
+        }
+        TextView h = new TextView(this);
+        h.setText(EnglishNews.title(n));
+        h.setTextSize(17);
+        h.setTextColor(getColor(R.color.text));
+        Ui.face(h, Typeface.BOLD);
+        h.setMaxLines(3);
+        h.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        h.setPadding(0, p, 0, 0);
+        t.addView(h);
+        TextView m = new TextView(this);
+        m.setText(Ui.L(n.source) + "  ·  " + Ui.ago(n.time));
+        m.setTextSize(13);
+        m.setTextColor(getColor(R.color.meta));
+        m.setMaxLines(1);
+        t.addView(m);
+        if (Ui.isRead(this, n.id)) t.setAlpha(0.6f);
+        focusable(t, "news" + n.id, v -> {
+            Playback.get(this).pause();
+            Ui.markRead(this, n.id);
+            MainActivity.opened = n;
+            MainActivity.openedMates = null;
+            MainActivity.resumeAt = null;
+            startActivity(new Intent(this, ArticleActivity.class));
+        });
+        return t;
+    }
+
     /** A debate: its picture from YouTube, its heading, the channel and length. */
     private View debateTile(Debates.Ep e) {
         LinearLayout t = new LinearLayout(this);
@@ -299,7 +385,10 @@ public class TvHomeActivity extends Activity {
 
     private void play(String what) {
         MainActivity m = MainActivity.live;
-        if (m == null || m.isFinishing()) { finish(); return; }
+        if (m == null || m.isFinishing()) { // Android had closed the news screen: it opens, gets ready and plays
+            startActivity(new Intent(this, MainActivity.class).putExtra("tvPlay", what));
+            return;
+        }
         m.tvPlay(what);
         openNow();
     }

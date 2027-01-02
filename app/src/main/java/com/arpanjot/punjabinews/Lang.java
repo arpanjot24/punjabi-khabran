@@ -199,5 +199,6 @@ final class Lang {
           "ਪੰਜਾਬ ਦੇ ਰੰਗ: ਗੂੜ੍ਹਾ ਲਾਲ ਤੇ ਸੁਨਹਿਰੀ", "Punjab's colours: deep maroon and gold",
           "ਹਮੇਸ਼ਾ ਹਨੇਰਾ, ਸੁਣਨ ਲਈ ਬਣਿਆ", "Always dark, made for listening",
           "ਸਭ ਤੋਂ ਵੱਡੇ ਤੇ ਸਾਫ਼ ਅੱਖਰ", "The biggest, clearest letters");
+        p("📋 ਅੱਜ ਦੀਆਂ ਮੁੱਖ ਖ਼ਬਰਾਂ", "📋 Today's top stories");
     }
 }

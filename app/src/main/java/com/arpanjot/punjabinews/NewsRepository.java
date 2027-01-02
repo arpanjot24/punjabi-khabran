@@ -202,6 +202,25 @@ final class NewsRepository {
      * when all are in, before the English papers' stories are translated (they show in English until then).
      */
     List<NewsItem> refresh(java.util.function.Consumer<List<NewsItem>> early) throws IOException {
+        // one fetch at a time (the background job, the news screen and the TV home can ask together):
+        // a second caller waits, and takes the news just fetched rather than downloading every paper again
+        long asked = System.currentTimeMillis();
+        synchronized (FETCH) {
+            if (lastGood >= asked - 60_000L) {
+                List<NewsItem> now = cached();
+                if (early != null) early.accept(now);
+                return now;
+            }
+            List<NewsItem> got = fetch(early);
+            lastGood = System.currentTimeMillis();
+            return got;
+        }
+    }
+
+    private static final Object FETCH = new Object();
+    private static volatile long lastGood; // when the last fetch that brought news ended
+
+    private List<NewsItem> fetch(java.util.function.Consumer<List<NewsItem>> early) throws IOException {
         Map<String, NewsItem> old = new HashMap<>();
         for (NewsItem n : cached()) old.put(n.id, n);
 
